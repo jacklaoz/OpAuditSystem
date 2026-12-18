@@ -23,6 +23,8 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../api'
+import { useI18n } from '../i18n/I18nContext'
+import { LanguageSwitcher } from './LanguageSwitcher'
 import { ProfileSecurityModal } from './ProfileSecurityModal'
 
 interface LayoutContextValue {
@@ -47,6 +49,7 @@ export function useLayout() {
 
 export function Layout() {
   const { user, engine, isAdmin, logout } = useAuth()
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -63,17 +66,17 @@ export function Layout() {
   const toggleSidebar = () => setSidebarCollapsed((v) => !v)
 
   const navItems = [
-    { to: '/', label: '安全总览', icon: Activity, end: true, adminOnly: false },
-    { to: '/search', label: '全局全文检索', icon: Search, end: false, adminOnly: false },
-    { to: '/agents', label: '主机节点管理', icon: Server, end: false, adminOnly: false },
-    { to: '/ssh', label: 'SSH 网页终端', icon: Terminal, end: false, adminOnly: false },
-    { to: '/protocols', label: '多协议与批量运维', icon: Layers, end: false, adminOnly: false },
-    { to: '/vpn', label: 'WireGuard VPN 审计', icon: Network, end: false, adminOnly: false },
-    { to: '/sessions', label: '终端录像库', icon: Film, end: false, adminOnly: false },
-    { to: '/events', label: '审计日志中心', icon: ShieldAlert, end: false, adminOnly: false },
-    { to: '/rules', label: '拦截策略配置', icon: FileCode2, end: false, adminOnly: false },
-    { to: '/users', label: '账号分级管理', icon: Users, end: false, adminOnly: true },
-    { to: '/oplogs', label: '后台操作审计', icon: History, end: false, adminOnly: false },
+    { to: '/', label: t('nav.dashboard'), icon: Activity, end: true, adminOnly: false },
+    { to: '/search', label: t('nav.search'), icon: Search, end: false, adminOnly: false },
+    { to: '/agents', label: t('nav.agents'), icon: Server, end: false, adminOnly: false },
+    { to: '/ssh', label: t('nav.ssh'), icon: Terminal, end: false, adminOnly: false },
+    { to: '/protocols', label: t('nav.protocols'), icon: Layers, end: false, adminOnly: false },
+    { to: '/vpn', label: t('nav.vpn'), icon: Network, end: false, adminOnly: false },
+    { to: '/sessions', label: t('nav.sessions'), icon: Film, end: false, adminOnly: false },
+    { to: '/events', label: t('nav.events'), icon: ShieldAlert, end: false, adminOnly: false },
+    { to: '/rules', label: t('nav.rules'), icon: FileCode2, end: false, adminOnly: false },
+    { to: '/users', label: t('nav.users'), icon: Users, end: false, adminOnly: true },
+    { to: '/oplogs', label: t('nav.oplogs'), icon: History, end: false, adminOnly: false },
   ].filter((item) => !item.adminOnly || isAdmin)
 
   const handleLogout = async () => {
@@ -88,7 +91,7 @@ export function Layout() {
     setSavingPwd(true)
     try {
       await api.changePassword(oldPwd, newPwd)
-      setPwdOk('密码已更新')
+      setPwdOk(t('pwd.updated'))
       setOldPwd('')
       setNewPwd('')
       setTimeout(() => {
@@ -96,7 +99,7 @@ export function Layout() {
         setPwdOk('')
       }, 900)
     } catch (err) {
-      setPwdErr(err instanceof Error ? err.message : '修改密码失败')
+      setPwdErr(err instanceof Error ? err.message : t('pwd.failed'))
     } finally {
       setSavingPwd(false)
     }
@@ -111,14 +114,14 @@ export function Layout() {
         return (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-medium text-sky-700 border border-sky-200">
             <span className="h-2 w-2 rounded-full bg-sky-500" />
-            BSD 原生中心台 ({os.toUpperCase()} · {engine.firewall_backend || 'pf(4)'})
+            {t('header.bsdServerBadge')} ({os.toUpperCase()} · {engine.firewall_backend || 'pf(4)'})
           </span>
         )
       }
       return (
         <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600 border border-slate-200">
           <span className="h-2 w-2 rounded-full bg-slate-400" />
-          独立审计后台 ({os ? `${os} · ` : ''}{engine.firewall_backend || 'Web-Only'})
+          {t('header.standaloneBadge')} ({os ? `${os} · ` : ''}{engine.firewall_backend || 'Web-Only'})
         </span>
       )
     }
@@ -126,14 +129,14 @@ export function Layout() {
       return (
         <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 border border-emerald-200">
           <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-          BPF LSM 同步防护已激活 (-EPERM)
+          {t('header.lsmActiveBadge')}
         </span>
       )
     }
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 border border-amber-200">
         <span className="h-2 w-2 rounded-full bg-amber-500" />
-        Tracepoint 降级模式 (SIGKILL)
+        {t('header.tracepointBadge')}
       </span>
     )
   }
@@ -164,7 +167,7 @@ export function Layout() {
               </div>
               <div>
                 <div className="text-sm font-semibold text-white tracking-tight">OpAudit</div>
-                <div className="text-[11px] text-slate-400">内核级终端审计与阻断</div>
+                <div className="text-[11px] text-slate-400">{t('app.brandSubtitle')}</div>
               </div>
             </div>
             <button
@@ -214,17 +217,17 @@ export function Layout() {
                     : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
                 }`}
               >
-                {isAdmin ? '管理员' : '只读查看'}
+                {isAdmin ? t('header.roleAdmin') : t('header.roleViewer')}
               </span>
             </div>
             <div className="flex items-center gap-1.5 mt-3">
               <button
                 onClick={() => setSecOpen(true)}
-                title="双因子认证 (MFA) 与个人 SSH 公钥"
+                title={t('header.securityTitle')}
                 className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium bg-indigo-600/80 hover:bg-indigo-600 text-white transition-colors"
               >
                 <ShieldCheck className="h-3.5 w-3.5" />
-                安全
+                {t('header.security')}
               </button>
               <button
                 onClick={() => {
@@ -235,12 +238,12 @@ export function Layout() {
                 className="flex-1 inline-flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors"
               >
                 <KeyRound className="h-3.5 w-3.5" />
-                改密
+                {t('header.changePwd')}
               </button>
               <button
                 onClick={handleLogout}
                 className="inline-flex items-center justify-center px-2 py-1.5 rounded-md text-xs font-medium bg-slate-800 hover:bg-rose-600/90 text-slate-200 hover:text-white transition-colors"
-                title="退出登录"
+                title={t('header.logout')}
               >
                 <LogOut className="h-3.5 w-3.5" />
               </button>
@@ -263,25 +266,26 @@ export function Layout() {
                 <button
                   className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 -ml-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200"
                   onClick={toggleSidebar}
-                  title={sidebarCollapsed ? '展开左侧菜单' : '隐藏左侧菜单'}
+                  title={sidebarCollapsed ? t('header.expandMenu') : t('header.collapseMenu')}
                 >
                   {sidebarCollapsed ? (
                     <>
                       <PanelLeftOpen className="h-4 w-4" />
-                      <span>展开菜单</span>
+                      <span>{t('header.expandMenu')}</span>
                     </>
                   ) : (
                     <>
                       <PanelLeftClose className="h-4 w-4" />
-                      <span>隐藏菜单</span>
+                      <span>{t('header.collapseMenu')}</span>
                     </>
                   )}
                 </button>
                 <div className="text-xs text-slate-500 hidden sm:block ml-1">
-                  主机：<span className="font-mono font-medium text-slate-700">{engine?.hostname || '-'}</span>
+                  {t('header.host')}
+                  <span className="font-mono font-medium text-slate-700">{engine?.hostname || '-'}</span>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 <form
                   onSubmit={(e) => {
                     e.preventDefault()
@@ -299,10 +303,11 @@ export function Layout() {
                     type="text"
                     value={quickQ}
                     onChange={(e) => setQuickQ(e.target.value)}
-                    placeholder="全局搜命令 / 跨录像搜屏..."
-                    className="w-56 lg:w-64 pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-400 transition-all"
+                    placeholder={t('header.quickSearch')}
+                    className="w-52 lg:w-64 pl-8 pr-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-400 transition-all"
                   />
                 </form>
+                <LanguageSwitcher variant="light" />
                 {engineBadge()}
               </div>
             </header>
@@ -324,7 +329,7 @@ export function Layout() {
           <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
             <div className="bg-white rounded-xl shadow-2xl w-full max-w-md border border-slate-200 overflow-hidden">
               <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-                <h3 className="text-base font-semibold text-slate-900">修改登录密码</h3>
+                <h3 className="text-base font-semibold text-slate-900">{t('pwd.title')}</h3>
                 <button onClick={() => setPwdOpen(false)} className="text-slate-400 hover:text-slate-600">
                   <X className="h-5 w-5" />
                 </button>
@@ -341,7 +346,7 @@ export function Layout() {
                   </div>
                 )}
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">当前密码</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">{t('pwd.old')}</label>
                   <input
                     type="password"
                     required
@@ -351,7 +356,9 @@ export function Layout() {
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1">新密码（至少 6 位）</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1">
+                    {t('pwd.new')} ({t('pwd.newPlaceholder')})
+                  </label>
                   <input
                     type="password"
                     required
@@ -367,14 +374,14 @@ export function Layout() {
                     onClick={() => setPwdOpen(false)}
                     className="px-4 py-2 rounded-lg text-sm font-medium text-slate-700 hover:bg-slate-100"
                   >
-                    取消
+                    {t('pwd.cancel')}
                   </button>
                   <button
                     type="submit"
                     disabled={savingPwd}
                     className="px-4 py-2 rounded-lg text-sm font-medium bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50"
                   >
-                    {savingPwd ? '保存中...' : '确认修改'}
+                    {savingPwd ? t('pwd.submitting') : t('pwd.submit')}
                   </button>
                 </div>
               </form>

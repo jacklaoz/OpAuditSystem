@@ -2,11 +2,14 @@ import React, { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { KeyRound, Lock, LogIn, Shield, ShieldCheck, User } from 'lucide-react'
 import { api } from '../api'
+import { LanguageSwitcher } from '../components/LanguageSwitcher'
 import { useAuth } from '../context/AuthContext'
+import { useI18n } from '../i18n/I18nContext'
 import type { AuthProvidersResponse } from '../types'
 
 export function LoginPage() {
   const { login, verifyMFA, exchangeSSO } = useAuth()
+  const { t } = useI18n()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -81,16 +84,17 @@ export function LoginPage() {
   return (
     <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4 relative overflow-hidden">
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(79,70,229,0.22),transparent_45%),radial-gradient(circle_at_bottom_left,rgba(16,185,129,0.12),transparent_45%)]" />
+      <div className="absolute top-4 right-4 z-20">
+        <LanguageSwitcher variant="dark" />
+      </div>
       <div className="relative w-full max-w-md bg-slate-900/90 backdrop-blur border border-slate-800 rounded-2xl shadow-2xl p-8">
         <div className="flex flex-col items-center text-center mb-7">
           <div className="h-14 w-14 rounded-2xl bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-900/50 mb-4">
             {mfaToken ? <ShieldCheck className="h-7 w-7 text-white" /> : <Shield className="h-7 w-7 text-white" />}
           </div>
-          <h1 className="text-xl font-bold text-white tracking-tight">OpAudit 运维审计系统</h1>
+          <h1 className="text-xl font-bold text-white tracking-tight">{t('login.title')}</h1>
           <p className="text-xs text-slate-400 mt-1.5">
-            {mfaToken
-              ? `账号 ${mfaUser} 已启用双因子认证，请输入动态验证码`
-              : '内核级终端录像 · BPF LSM 高危阻断 · 零信任堡垒机'}
+            {mfaToken ? t('login.mfaSubtitle', { user: mfaUser }) : t('login.subtitle')}
           </p>
         </div>
 
@@ -105,7 +109,7 @@ export function LoginPage() {
             <>
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                  6 位 TOTP 动态验证码（或 10 位应急恢复码）
+                  {t('login.mfaLabel')}
                 </label>
                 <div className="relative">
                   <KeyRound className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -115,7 +119,7 @@ export function LoginPage() {
                     autoFocus
                     value={otpCode}
                     onChange={(e) => setOtpCode(e.target.value)}
-                    placeholder="例如：123456 或 A1B2C-3D4E5"
+                    placeholder={t('login.mfaPlaceholder')}
                     className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm font-mono tracking-widest text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
@@ -126,7 +130,7 @@ export function LoginPage() {
                 disabled={submitting}
                 className="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-lg shadow-indigo-900/40 transition-colors disabled:opacity-50"
               >
-                {submitting ? '正在校验动态码...' : '验证并进入控制台'}
+                {submitting ? t('login.mfaVerifying') : t('login.mfaSubmit')}
               </button>
 
               <button
@@ -138,14 +142,14 @@ export function LoginPage() {
                 }}
                 className="w-full py-2 rounded-lg text-xs text-slate-400 hover:text-slate-200"
               >
-                返回账号密码登录
+                {t('login.backToLogin')}
               </button>
             </>
           ) : (
             <>
               <div>
                 <label className="block text-xs font-medium text-slate-300 mb-1.5">
-                  用户名{providers?.ldap_enabled ? '（支持本地或 LDAP / AD 域账号）' : ''}
+                  {t('login.username')}
                 </label>
                 <div className="relative">
                   <User className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -155,14 +159,17 @@ export function LoginPage() {
                     autoFocus
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
-                    placeholder="admin 或 viewer"
+                    placeholder={t('login.usernamePlaceholder')}
                     className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
+                {providers?.ldap_enabled && (
+                  <p className="text-[11px] text-slate-400 mt-1">{t('login.ldapHint')}</p>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-300 mb-1.5">密码</label>
+                <label className="block text-xs font-medium text-slate-300 mb-1.5">{t('login.password')}</label>
                 <div className="relative">
                   <Lock className="h-4 w-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
                   <input
@@ -170,7 +177,7 @@ export function LoginPage() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="请输入登录密码"
+                    placeholder={t('login.passwordPlaceholder')}
                     className="w-full pl-9 pr-3 py-2.5 rounded-lg bg-slate-950 border border-slate-700 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
@@ -181,7 +188,7 @@ export function LoginPage() {
                 disabled={submitting}
                 className="w-full py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold shadow-lg shadow-indigo-900/40 transition-colors disabled:opacity-50"
               >
-                {submitting ? '正在验证身份...' : '登录控制台'}
+                {submitting ? t('login.signingIn') : t('login.signIn')}
               </button>
 
               {providers?.oidc_enabled && (
@@ -190,7 +197,7 @@ export function LoginPage() {
                   className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-semibold transition-colors"
                 >
                   <LogIn className="h-4 w-4 text-emerald-400" />
-                  使用 {providers.oidc_name || '企业 OIDC 单点登录'} 登录
+                  {providers.oidc_name || t('login.ssoButton')}
                 </a>
               )}
             </>
@@ -198,14 +205,13 @@ export function LoginPage() {
         </form>
 
         <div className="mt-6 pt-5 border-t border-slate-800 text-[11px] text-slate-400 space-y-1">
-          <div className="font-medium text-slate-300">默认初始化分级账号（首次启动生成）：</div>
+          <div className="font-medium text-slate-300">{t('login.defaultAccounts')}</div>
           <div>
-            管理员：<span className="font-mono text-amber-300">admin</span> /{' '}
-            <span className="font-mono text-slate-300">Admin@123456</span>（全量策略、用户与处置权限）
-          </div>
-          <div>
-            查看员：<span className="font-mono text-emerald-300">viewer</span> /{' '}
-            <span className="font-mono text-slate-300">Viewer@123456</span>（只读录像回放与授权主机登录）
+            <span className="font-mono text-amber-300">admin</span> /{' '}
+            <span className="font-mono text-slate-300">Admin@123456</span>
+            {' · '}
+            <span className="font-mono text-emerald-300">viewer</span> /{' '}
+            <span className="font-mono text-slate-300">Viewer@123456</span>
           </div>
         </div>
       </div>

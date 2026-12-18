@@ -23,7 +23,7 @@ from pathlib import Path
 import markdown
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-SRC_MD = REPO_ROOT / "README.md"
+SRC_MD = REPO_ROOT / "docs" / "GUIDE.md"
 OUT_GUIDE_MD = REPO_ROOT / "docs" / "GUIDE.md"
 OUT_HTML = REPO_ROOT / "docs" / "GUIDE.html"
 OUT_PDF = REPO_ROOT / "docs" / "GUIDE.pdf"
