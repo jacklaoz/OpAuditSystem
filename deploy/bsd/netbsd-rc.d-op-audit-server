@@ -1,0 +1,21 @@
+#!/bin/sh
+#
+# NetBSD rc.d 服务脚本：/etc/rc.d/op_audit_server
+# 启用方式：
+#   install -m 0555 netbsd-rc.d-op-audit-server /etc/rc.d/op_audit_server
+#   echo 'op_audit_server=YES' >> /etc/rc.conf
+#   /etc/rc.d/op_audit_server start
+#
+# PROVIDE: op_audit_server
+# REQUIRE: NETWORKING
+
+$_rc_subr_loaded . /etc/rc.subr
+
+name="op_audit_server"
+rcvar="${name}"
+command="/usr/local/bin/op-audit"
+command_args="-c /usr/pkg/etc/op-audit/server-bsd.conf >/var/log/op_audit_server.log 2>&1 &"
+required_files="/usr/pkg/etc/op-audit/server-bsd.conf"
+
+load_rc_config "${name}"
+run_rc_command "$1"

@@ -1,0 +1,40 @@
+# Compiled binaries & release archives
+/op-audit
+/ebpf-tty-audit
+/dist/
+*.exe
+*.out
+*.test
+
+# Runtime databases, recordings, offline spool & logs (NEVER commit live audit data or secrets)
+*.db
+*.db-wal
+*.db-shm
+/records/
+/spool/
+*.cast
+*.cast.gz
+*.guac.gz
+*.rfb.gz
+*.log
+*.tmp
+*.uploading
+*.pid
+
+# Local secrets & environment files
+.env
+.env.*
+*.key
+*.pem
+
+# Frontend build caches & dependencies (web/dist is kept for zero-Node `go build`)
+/web/node_modules/
+*.tsbuildinfo
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*~

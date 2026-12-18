@@ -1,0 +1,2623 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpAudit 运维审计系统 — 使用、部署、配置与规则参考手册</title>
+<style>
+
+:root {
+  --ink: #0f172a;
+  --ink-soft: #334155;
+  --ink-muted: #64748b;
+  --accent: #1d4ed8;
+  --accent-dark: #1e3a8a;
+  --accent-soft: #eff6ff;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --bg: #f8fafc;
+  --card: #ffffff;
+  --code-bg: #0f172a;
+  --code-ink: #e2e8f0;
+  --inline-code-bg: #f1f5f9;
+  --inline-code-ink: #0f172a;
+  --sidebar-w: 296px;
+  --font-sans: "Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "Noto Sans Mono CJK SC", "Sarasa Term SC Nerd", "WenQuanYi Micro Hei Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  color: var(--ink);
+  background: var(--bg);
+  font-size: 14.5px;
+  line-height: 1.72;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ==================== Web Interactive Layout ==================== */
+.layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--sidebar-w);
+  background: #0f172a;
+  color: #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #1e293b;
+  z-index: 40;
+  transition: transform 0.22s ease;
+}
+
+.sidebar-brand {
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid #1e293b;
+  background: linear-gradient(135deg, #0f172a 0%, #172554 100%);
+}
+.sidebar-brand .brand-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: 0.2px;
+}
+.sidebar-brand .brand-meta {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: #93c5fd;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sidebar-brand .ver-pill {
+  background: rgba(59, 130, 246, 0.25);
+  border: 1px solid rgba(96, 165, 250, 0.45);
+  color: #dbeafe;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.sidebar-search {
+  padding: 12px 14px 10px;
+  border-bottom: 1px solid #1e293b;
+}
+.sidebar-search input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #f8fafc;
+  font-size: 12.5px;
+  font-family: var(--font-sans);
+  outline: none;
+}
+.sidebar-search input:focus {
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.25);
+}
+.sidebar-search input::placeholder { color: #94a3b8; }
+
+.sidebar-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 10px 24px;
+}
+.sidebar-nav::-webkit-scrollbar { width: 6px; }
+.sidebar-nav::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+
+.nav-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.nav-item a {
+  display: block;
+  text-decoration: none;
+  color: #cbd5e1;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-left: 2px solid transparent;
+  transition: background 0.14s, color 0.14s;
+}
+.nav-item a:hover {
+  background: rgba(148, 163, 184, 0.14);
+  color: #ffffff;
+}
+.nav-item a.active {
+  background: rgba(59, 130, 246, 0.2);
+  color: #ffffff;
+  border-left-color: #60a5fa;
+  font-weight: 600;
+}
+.nav-l2 { margin-top: 6px; }
+.nav-l2 a { font-weight: 600; color: #f1f5f9; font-size: 13px; }
+.nav-l3 a { padding-left: 22px; font-size: 12px; color: #94a3b8; }
+.nav-l4 a { padding-left: 34px; font-size: 11.5px; color: #64748b; }
+
+.sidebar-footer {
+  padding: 10px 14px;
+  border-top: 1px solid #1e293b;
+  display: flex;
+  gap: 8px;
+}
+.sidebar-btn {
+  flex: 1;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #e2e8f0;
+  font-size: 12px;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  text-align: center;
+  text-decoration: none;
+}
+.sidebar-btn:hover { background: #334155; color: #ffffff; }
+
+.mobile-bar {
+  display: none;
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: #0f172a;
+  color: #fff;
+  padding: 10px 16px;
+  align-items: center;
+  justify-content: space-between;
+}
+.mobile-toggle {
+  background: #1e293b;
+  color: #fff;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.main-wrap {
+  margin-left: var(--sidebar-w);
+  flex: 1;
+  padding: 28px 36px 64px;
+  min-width: 0;
+}
+
+.doc-container {
+  max-width: 980px;
+  margin: 0 auto;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+}
+
+/* ==================== Hero Header ==================== */
+.doc-hero {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 58%, #1d4ed8 100%);
+  color: #ffffff;
+  padding: 34px 42px 28px;
+  border-bottom: 3px solid #2563eb;
+}
+.hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: #bfdbfe;
+  margin-bottom: 8px;
+}
+.hero-kicker .pill {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 2px 9px;
+  border-radius: 999px;
+  color: #ffffff;
+}
+.doc-hero h1 {
+  margin: 0 0 8px;
+  font-size: 25px;
+  line-height: 1.32;
+  font-weight: 700;
+  color: #ffffff;
+  border: none;
+  padding: 0;
+}
+.hero-sub {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  color: #dbeafe;
+  line-height: 1.58;
+}
+.hero-intro {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: rgba(15, 23, 42, 0.28);
+  border: 1px solid rgba(191, 219, 254, 0.22);
+  font-size: 12.8px;
+  color: #e2e8f0;
+  line-height: 1.62;
+}
+.hero-intro p { margin: 0; color: #e2e8f0; }
+.hero-intro strong { color: #ffffff; }
+.hero-intro code {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  border: none;
+  padding: 1px 5px;
+  border-radius: 3px;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+}
+.hero-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.hero-tag {
+  background: rgba(15, 23, 42, 0.36);
+  border: 1px solid rgba(191, 219, 254, 0.28);
+  color: #eff6ff;
+  font-size: 11.5px;
+  padding: 2.5px 9px;
+  border-radius: 6px;
+}
+
+/* ==================== In-Page TOC Card ==================== */
+.toc-card {
+  margin: 24px 42px 8px;
+  padding: 18px 22px 16px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: 8px;
+}
+.toc-card-title {
+  margin: 0 0 10px;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.toc-card-title span.toc-hint {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+.toc-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  column-count: 2;
+  column-gap: 28px;
+}
+.toc-row {
+  break-inside: avoid;
+  margin: 2px 0;
+}
+.toc-link {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  text-decoration: none;
+  color: var(--ink-soft);
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+.toc-link:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.toc-l2 { margin-top: 7px; }
+.toc-l2:first-child { margin-top: 0; }
+.toc-l2 .toc-title {
+  font-weight: 700;
+  color: var(--ink);
+  font-size: 13px;
+}
+.toc-l3 .toc-link { padding-left: 16px; }
+.toc-l3 .toc-title {
+  font-size: 12.2px;
+  color: var(--ink-soft);
+}
+.toc-dots {
+  flex: 1;
+  border-bottom: 1px dotted #cbd5e1;
+  min-width: 14px;
+  transform: translateY(-3px);
+}
+.toc-page {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-dark);
+  min-width: 22px;
+  text-align: right;
+}
+
+/* ==================== Document Body ==================== */
+.doc-body {
+  padding: 12px 42px 44px;
+}
+
+.chapter {
+  margin-top: 26px;
+}
+.chapter:first-child {
+  margin-top: 8px;
+}
+
+.doc-body h2 {
+  margin: 0 0 14px;
+  padding: 2px 0 8px 12px;
+  font-size: 20px;
+  line-height: 1.35;
+  color: var(--ink);
+  border-bottom: 2px solid var(--border);
+  border-left: 4px solid var(--accent);
+  scroll-margin-top: 20px;
+}
+.doc-body h3 {
+  margin: 22px 0 10px;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--accent-dark);
+  scroll-margin-top: 20px;
+}
+.doc-body h4 {
+  margin: 16px 0 8px;
+  font-size: 14.5px;
+  color: var(--ink);
+  scroll-margin-top: 20px;
+}
+
+.doc-body p { margin: 8px 0 12px; color: var(--ink-soft); }
+.doc-body ul, .doc-body ol { margin: 6px 0 12px; padding-left: 22px; color: var(--ink-soft); }
+.doc-body ul ul, .doc-body ol ul { margin: 4px 0 6px; padding-left: 20px; }
+.doc-body li { margin: 4px 0; }
+.doc-body strong { color: var(--ink); }
+.doc-body hr { border: 0; border-top: 1px solid var(--border); margin: 22px 0; }
+
+.doc-body a.internal-ref {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px dashed rgba(29, 78, 216, 0.45);
+}
+.doc-body a.internal-ref:hover { border-bottom-style: solid; }
+
+.doc-body blockquote {
+  margin: 14px 0;
+  padding: 10px 16px;
+  background: var(--accent-soft);
+  border-left: 4px solid var(--accent);
+  border-radius: 0 6px 6px 0;
+  color: #1e3a8a;
+  font-size: 13.5px;
+}
+.doc-body blockquote p { margin: 2px 0; color: #1e3a8a; }
+
+.doc-body code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--inline-code-bg);
+  color: var(--inline-code-ink);
+  padding: 1.5px 5px;
+  border-radius: 4px;
+  border: 1px solid #e2e8f0;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+.doc-body code.file-ref {
+  background: #eff6ff;
+  color: #1e40af;
+  border-color: #bfdbfe;
+}
+
+.arch-svg-wrap {
+  margin: 14px 0 18px;
+  padding: 8px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.arch-svg-wrap svg { display: block; height: auto; }
+
+.code-block-wrap {
+  position: relative;
+  margin: 12px 0 16px;
+}
+.doc-body pre {
+  margin: 12px 0 16px;
+  padding: 14px 16px;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  border-radius: 8px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 12.2px;
+  line-height: 1.52;
+  border: 1px solid #1e293b;
+}
+.doc-body pre code {
+  background: transparent;
+  color: inherit;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+  word-break: normal;
+}
+.copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(30, 41, 59, 0.88);
+  color: #cbd5e1;
+  border: 1px solid #475569;
+  border-radius: 5px;
+  padding: 3px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  font-family: var(--font-sans);
+}
+.copy-btn:hover { background: #334155; color: #fff; }
+
+/* ==================== Tables ==================== */
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  margin: 12px 0 18px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.doc-body table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.doc-body thead {
+  background: #f1f5f9;
+}
+.doc-body th {
+  text-align: left;
+  padding: 9px 11px;
+  font-weight: 700;
+  color: var(--ink);
+  border-bottom: 2px solid var(--border-strong);
+  white-space: nowrap;
+}
+.doc-body td {
+  padding: 8px 11px;
+  border-bottom: 1px solid var(--border);
+  color: var(--ink-soft);
+  vertical-align: top;
+}
+.doc-body td.nowrap-cell { white-space: nowrap; }
+.doc-body td.nowrap-cell code { white-space: nowrap; word-break: keep-all; }
+.doc-body tbody tr:nth-child(even) { background: #fafcff; }
+.doc-body tbody tr:last-child td { border-bottom: none; }
+
+/* Badges */
+.badge {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: var(--font-mono);
+  letter-spacing: 0.2px;
+}
+.badge-critical, .badge-kill { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+.badge-high { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+.badge-medium, .badge-alert { background: #fefce8; color: #a16207; border: 1px solid #fde68a; }
+.badge-low { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+
+.doc-footer {
+  padding: 18px 42px 24px;
+  border-top: 1px solid var(--border);
+  background: #f8fafc;
+  color: var(--ink-muted);
+  font-size: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+@media (max-width: 1024px) {
+  .mobile-bar { display: flex; }
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); }
+  .main-wrap { margin-left: 0; padding: 14px; }
+  .doc-hero, .doc-body, .doc-footer { padding-left: 20px; padding-right: 20px; }
+  .toc-card { margin: 18px 20px 6px; padding: 14px 16px; }
+  .toc-grid { column-count: 1; }
+}
+
+
+@media print {
+
+/* ==================== Dedicated Print / PDF Overrides ==================== */
+body {
+  background: #ffffff;
+  font-size: 9.2pt;
+  line-height: 1.54;
+}
+body .sidebar,
+body .mobile-bar,
+body .copy-btn {
+  display: none !important;
+}
+body .main-wrap {
+  margin-left: 0;
+  padding: 0;
+}
+body .doc-container {
+  max-width: none;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+/* Cover Hero + Full Compact TOC fit cleanly together on Page 1 */
+body .doc-hero {
+  padding: 18px 22px 15px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+body .hero-kicker { font-size: 8pt; margin-bottom: 5px; }
+body .doc-hero h1 { font-size: 16.5pt; margin-bottom: 5px; line-height: 1.28; }
+body .hero-sub { font-size: 8.6pt; margin-bottom: 8px; }
+body .hero-intro {
+  margin-bottom: 9px;
+  padding: 7px 10px;
+  font-size: 8.1pt;
+  line-height: 1.48;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+body .hero-tag { font-size: 7.5pt; padding: 1.5px 7px; }
+
+body .toc-card {
+  margin: 0;
+  padding: 11px 15px 11px;
+  border-radius: 6px;
+  background: #f8fafc;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+body .toc-card-title { font-size: 10.5pt; margin-bottom: 6px; }
+body .toc-card-title span.toc-hint { font-size: 7.6pt; }
+body .toc-grid {
+  column-count: 2;
+  column-gap: 20px;
+}
+body .toc-row { margin: 1px 0; }
+body .toc-link { padding: 1px 2px; gap: 4px; }
+body .toc-l2 { margin-top: 5px; }
+body .toc-l2 .toc-title { font-size: 8.3pt; }
+body .toc-l3 .toc-link { padding-left: 11px; }
+body .toc-l3 .toc-title { font-size: 7.7pt; }
+body .toc-page { font-size: 7.6pt; min-width: 16px; }
+
+body .pdf-body-start {
+  page-break-before: always;
+  break-before: page;
+}
+
+body .doc-body { padding: 0; }
+body .chapter {
+  margin-top: 0;
+  page-break-before: always;
+  break-before: page;
+}
+body .chapter:first-child {
+  page-break-before: auto;
+  break-before: auto;
+}
+
+body .doc-body h2 {
+  font-size: 13.5pt;
+  margin: 0 0 10px;
+  padding: 2px 0 5px 9px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+body .doc-body h3 {
+  font-size: 10.8pt;
+  margin: 13px 0 6px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+body .doc-body h4 {
+  font-size: 9.6pt;
+  margin: 10px 0 4px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+body .doc-body p { margin: 4px 0 7px; orphans: 3; widows: 3; }
+body .doc-body ul, body .doc-body ol { margin: 4px 0 8px; padding-left: 18px; }
+body .doc-body ul ul, body .doc-body ol ul { margin: 2px 0 4px; padding-left: 16px; }
+body .doc-body li { margin: 2px 0; }
+body .doc-body hr { display: none; }
+
+body .doc-body blockquote {
+  padding: 7px 11px;
+  font-size: 8.6pt;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body .arch-svg-wrap {
+  margin: 8px 0 12px;
+  padding: 6px;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body .doc-body pre {
+  padding: 8px 11px;
+  font-size: 7.7pt;
+  line-height: 1.42;
+  white-space: pre-wrap;
+  word-break: break-word;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+body .table-wrap {
+  overflow: visible;
+  margin: 7px 0 11px;
+  border-radius: 5px;
+}
+body .doc-body table {
+  font-size: 8.1pt;
+  line-height: 1.42;
+  table-layout: auto;
+}
+body .doc-body thead {
+  display: table-header-group;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+body .doc-body tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+body .doc-body th {
+  padding: 5.5px 7px;
+  white-space: normal;
+}
+body .doc-body td {
+  padding: 5px 7px;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+body .doc-body code {
+  font-size: 0.86em;
+  padding: 1px 3.5px;
+}
+body .badge {
+  font-size: 7.4pt;
+  padding: 0.5px 5px;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+body .doc-footer {
+  margin-top: 16px;
+  padding: 9px 14px;
+  font-size: 7.8pt;
+  border-radius: 5px;
+}
+
+}
+</style>
+</head>
+<body id="top">
+<div class="layout">
+
+<aside class="sidebar" id="sidebar" aria-label="章节索引">
+  <div class="sidebar-brand">
+    <div class="brand-title">op-audit 文档手册</div>
+    <div class="brand-meta">
+      <span class="ver-pill">v3.0</span>
+      <span>章节索引导航</span>
+    </div>
+  </div>
+  <div class="sidebar-search">
+    <input id="tocSearch" type="search" placeholder="筛选章节标题..." autocomplete="off">
+  </div>
+  <nav class="sidebar-nav">
+    <ul class="nav-list">
+<li class="nav-item nav-l2" data-title="1. 项目概述与系统架构"><a href="#sec-1" data-target="sec-1" title="1. 项目概述与系统架构">1. 项目概述与系统架构</a></li>
+<li class="nav-item nav-l3" data-title="1.1 技术栈"><a href="#sec-1-1" data-target="sec-1-1" title="1.1 技术栈">1.1 技术栈</a></li>
+<li class="nav-item nav-l3" data-title="1.2 运行模式对比"><a href="#sec-1-2" data-target="sec-1-2" title="1.2 运行模式对比">1.2 运行模式对比</a></li>
+<li class="nav-item nav-l3" data-title="1.3 系统架构拓扑"><a href="#sec-1-3" data-target="sec-1-3" title="1.3 系统架构拓扑">1.3 系统架构拓扑</a></li>
+<li class="nav-item nav-l2" data-title="2. 核心功能详解"><a href="#sec-2" data-target="sec-2" title="2. 核心功能详解">2. 核心功能详解</a></li>
+<li class="nav-item nav-l3" data-title="2.1 无侵入内核态终端录像"><a href="#sec-2-1" data-target="sec-2-1" title="2.1 无侵入内核态终端录像">2.1 无侵入内核态终端录像</a></li>
+<li class="nav-item nav-l3" data-title="2.2 渐进式混合 bpf lsm 纵深拦截"><a href="#sec-2-2" data-target="sec-2-2" title="2.2 渐进式混合 BPF LSM 纵深拦截">2.2 渐进式混合 BPF LSM 纵深拦截</a></li>
+<li class="nav-item nav-l3" data-title="2.3 多机汇总与断网续传"><a href="#sec-2-3" data-target="sec-2-3" title="2.3 多机汇总与断网续传">2.3 多机汇总与断网续传</a></li>
+<li class="nav-item nav-l3" data-title="2.4 web 安全审计管理后台与 rbac 权限"><a href="#sec-2-4" data-target="sec-2-4" title="2.4 Web 安全审计管理后台与 RBAC 权限">2.4 Web 安全审计管理后台与 RBAC 权限</a></li>
+<li class="nav-item nav-l2" data-title="3. 项目目录结构"><a href="#sec-3" data-target="sec-3" title="3. 项目目录结构">3. 项目目录结构</a></li>
+<li class="nav-item nav-l2" data-title="4. 环境要求与编译构建"><a href="#sec-4" data-target="sec-4" title="4. 环境要求与编译构建">4. 环境要求与编译构建</a></li>
+<li class="nav-item nav-l3" data-title="4.1 运行环境要求"><a href="#sec-4-1" data-target="sec-4-1" title="4.1 运行环境要求">4.1 运行环境要求</a></li>
+<li class="nav-item nav-l3" data-title="4.2 编译依赖与构建命令"><a href="#sec-4-2" data-target="sec-4-2" title="4.2 编译依赖与构建命令">4.2 编译依赖与构建命令</a></li>
+<li class="nav-item nav-l2" data-title="5. 部署指南"><a href="#sec-5" data-target="sec-5" title="5. 部署指南">5. 部署指南</a></li>
+<li class="nav-item nav-l3" data-title="5.1 方式一：多机集群生产部署（systemd + .conf，推荐）"><a href="#sec-5-1" data-target="sec-5-1" title="5.1 方式一：多机集群生产部署（systemd + .conf，推荐）">5.1 方式一：多机集群生产部署（systemd + .conf，推荐）</a></li>
+<li class="nav-item nav-l4" data-title="第一步：在中心管理机部署 server"><a href="#sec-h4-1" data-target="sec-h4-1" title="第一步：在中心管理机部署 Server">第一步：在中心管理机部署 Server</a></li>
+<li class="nav-item nav-l4" data-title="第二步：在每台被管主机部署 agent"><a href="#sec-h4-2" data-target="sec-h4-2" title="第二步：在每台被管主机部署 Agent">第二步：在每台被管主机部署 Agent</a></li>
+<li class="nav-item nav-l4" data-title="第三步：生产环境 https 反向代理建议（nginx）"><a href="#sec-h4-3" data-target="sec-h4-3" title="第三步：生产环境 HTTPS 反向代理建议（Nginx）">第三步：生产环境 HTTPS 反向代理建议（Nginx）</a></li>
+<li class="nav-item nav-l3" data-title="5.2 方式二：单机一体化模式（all-in-one）"><a href="#sec-5-2" data-target="sec-5-2" title="5.2 方式二：单机一体化模式（all-in-one）">5.2 方式二：单机一体化模式（all-in-one）</a></li>
+<li class="nav-item nav-l3" data-title="5.3 方式三：快速演示模式（免 root）"><a href="#sec-5-3" data-target="sec-5-3" title="5.3 方式三：快速演示模式（免 root）">5.3 方式三：快速演示模式（免 root）</a></li>
+<li class="nav-item nav-l3" data-title="5.4 标准安装目录与权限规划"><a href="#sec-5-4" data-target="sec-5-4" title="5.4 标准安装目录与权限规划">5.4 标准安装目录与权限规划</a></li>
+<li class="nav-item nav-l2" data-title="6. 配置参考（命令行、配置文件与环境变量）"><a href="#sec-6" data-target="sec-6" title="6. 配置参考（命令行、配置文件与环境变量）">6. 配置参考（命令行、配置文件与环境变量）</a></li>
+<li class="nav-item nav-l3" data-title="6.1 配置文件格式与优先级"><a href="#sec-6-1" data-target="sec-6-1" title="6.1 配置文件格式与优先级">6.1 配置文件格式与优先级</a></li>
+<li class="nav-item nav-l3" data-title="6.2 全量运行时参数对照表"><a href="#sec-6-2" data-target="sec-6-2" title="6.2 全量运行时参数对照表">6.2 全量运行时参数对照表</a></li>
+<li class="nav-item nav-l3" data-title="6.3 配置文件模板示例"><a href="#sec-6-3" data-target="sec-6-3" title="6.3 配置文件模板示例">6.3 配置文件模板示例</a></li>
+<li class="nav-item nav-l2" data-title="7. 策略规则参考（rules.yaml 完整规范）"><a href="#sec-7" data-target="sec-7" title="7. 策略规则参考（rules.yaml 完整规范）">7. 策略规则参考（rules.yaml 完整规范）</a></li>
+<li class="nav-item nav-l3" data-title="7.1 recording 终端录像配置"><a href="#sec-7-1" data-target="sec-7-1" title="7.1 recording 终端录像配置">7.1 recording 终端录像配置</a></li>
+<li class="nav-item nav-l3" data-title="7.2 lsm bpf lsm 全局配置"><a href="#sec-7-2" data-target="sec-7-2" title="7.2 lsm BPF LSM 全局配置">7.2 lsm BPF LSM 全局配置</a></li>
+<li class="nav-item nav-l3" data-title="7.3 command_rules 高危命令规则规范"><a href="#sec-7-3" data-target="sec-7-3" title="7.3 command_rules 高危命令规则规范">7.3 command_rules 高危命令规则规范</a></li>
+<li class="nav-item nav-l3" data-title="7.4 vfs_rules bpf lsm vfs 对象级防护规则规范"><a href="#sec-7-4" data-target="sec-7-4" title="7.4 vfs_rules BPF LSM VFS 对象级防护规则规范">7.4 vfs_rules BPF LSM VFS 对象级防护规则规范</a></li>
+<li class="nav-item nav-l3" data-title="7.5 alerting 告警与录像联动配置"><a href="#sec-7-5" data-target="sec-7-5" title="7.5 alerting 告警与录像联动配置">7.5 alerting 告警与录像联动配置</a></li>
+<li class="nav-item nav-l3" data-title="7.6 内置默认规则一览"><a href="#sec-7-6" data-target="sec-7-6" title="7.6 内置默认规则一览">7.6 内置默认规则一览</a></li>
+<li class="nav-item nav-l3" data-title="7.7 自定义规则扩展示例"><a href="#sec-7-7" data-target="sec-7-7" title="7.7 自定义规则扩展示例">7.7 自定义规则扩展示例</a></li>
+<li class="nav-item nav-l3" data-title="7.8 内核态规则容量与边界限制"><a href="#sec-7-8" data-target="sec-7-8" title="7.8 内核态规则容量与边界限制">7.8 内核态规则容量与边界限制</a></li>
+<li class="nav-item nav-l3" data-title="7.9 规则热更新的 3 种方式"><a href="#sec-7-9" data-target="sec-7-9" title="7.9 规则热更新的 3 种方式">7.9 规则热更新的 3 种方式</a></li>
+<li class="nav-item nav-l2" data-title="8. 日常使用与运维手册"><a href="#sec-8" data-target="sec-8" title="8. 日常使用与运维手册">8. 日常使用与运维手册</a></li>
+<li class="nav-item nav-l3" data-title="8.1 上线初始化安全检查清单"><a href="#sec-8-1" data-target="sec-8-1" title="8.1 上线初始化安全检查清单">8.1 上线初始化安全检查清单</a></li>
+<li class="nav-item nav-l3" data-title="8.2 常用运维命令速查"><a href="#sec-8-2" data-target="sec-8-2" title="8.2 常用运维命令速查">8.2 常用运维命令速查</a></li>
+<li class="nav-item nav-l3" data-title="8.3 安全事件处置流程"><a href="#sec-8-3" data-target="sec-8-3" title="8.3 安全事件处置流程">8.3 安全事件处置流程</a></li>
+<li class="nav-item nav-l2" data-title="9. rest api、agent 协议与数据模型速查"><a href="#sec-9" data-target="sec-9" title="9. REST API、Agent 协议与数据模型速查">9. REST API、Agent 协议与数据模型速查</a></li>
+<li class="nav-item nav-l3" data-title="9.1 web 后台 rest api（/api/v1）"><a href="#sec-9-1" data-target="sec-9-1" title="9.1 Web 后台 REST API（/api/v1）">9.1 Web 后台 REST API（/api/v1）</a></li>
+<li class="nav-item nav-l3" data-title="9.2 agent 出向通讯协议（/api/v1/agent/*）"><a href="#sec-9-2" data-target="sec-9-2" title="9.2 Agent 出向通讯协议（/api/v1/agent/*）">9.2 Agent 出向通讯协议（/api/v1/agent/*）</a></li>
+<li class="nav-item nav-l3" data-title="9.3 sqlite 核心数据表（audit.db）"><a href="#sec-9-3" data-target="sec-9-3" title="9.3 SQLite 核心数据表（audit.db）">9.3 SQLite 核心数据表（audit.db）</a></li>
+<li class="nav-item nav-l2" data-title="10. 功能验证与常见问题排查（faq）"><a href="#sec-10" data-target="sec-10" title="10. 功能验证与常见问题排查（FAQ）">10. 功能验证与常见问题排查（FAQ）</a></li>
+<li class="nav-item nav-l3" data-title="10.1 安全无破坏性验证用例"><a href="#sec-10-1" data-target="sec-10-1" title="10.1 安全无破坏性验证用例">10.1 安全无破坏性验证用例</a></li>
+<li class="nav-item nav-l3" data-title="10.2 常见问题排查（faq）"><a href="#sec-10-2" data-target="sec-10-2" title="10.2 常见问题排查（FAQ）">10.2 常见问题排查（FAQ）</a></li>
+    </ul>
+  </nav>
+  <div class="sidebar-footer">
+    <a class="sidebar-btn" href="#top">回到顶部</a>
+    <button type="button" class="sidebar-btn" onclick="window.print()">打印 / PDF</button>
+  </div>
+</aside>
+<div class="mobile-bar">
+  <strong>op-audit (v3.0)</strong>
+  <button type="button" class="mobile-toggle" id="mobileToggle">☰ 章节索引</button>
+</div>
+
+  <main class="main-wrap">
+    <article class="doc-container">
+      <header class="doc-hero">
+        <div class="hero-kicker">
+          <span class="pill">v3.0</span>
+          <span>更新日期：2026-12-18</span>
+        </div>
+        <h1>OpAudit 运维审计系统 — 使用、部署、配置与规则参考手册</h1>
+        <p class="hero-sub">功能架构 · 编译构建 · 集群与 systemd 部署 · 配置参考 · rules.yaml 规则规范 · API 与故障排查</p>
+        <div class="hero-intro"><blockquote>
+<p>仓库地址：<a href="https://github.com/jacklaoz/OpAuditSystem">https://github.com/jacklaoz/OpAuditSystem</a> · 单文件静态二进制（<code>CGO_ENABLED=0</code>），原生支持 <strong>Linux + FreeBSD / OpenBSD / NetBSD</strong> 管理端与主机 Agent
+<strong>OpAudit (<code>op-audit</code>)</strong> 是集<strong>主机内核防绕过审计（Linux eBPF + BPF LSM / FreeBSD OpenBSM + <code>snp(4)</code> / 全 BSD <code>ForceCommand</code> PTY）</strong>、<strong>多协议堡垒机（WebSSH / <code>:2222</code> SSH 网关 / SFTP / MySQL·PG·Redis / K8s Pod Exec / Windows RDP·Linux VNC）</strong>、<strong>WireGuard 零信任 VPN 审计（Linux <code>nftables</code> + BSD <code>pf(4)</code>）</strong> 与 <strong>毫秒级跨录像全文搜屏（SQLite FTS5 <code>trigram</code> / MySQL <code>ngram</code>）</strong> 于一体的极简运维审计平台。
+- <strong>零外部依赖开箱即用</strong>：1 个 ~22MB 静态文件内嵌完整 React 管理后台，默认 SQLite（内置 FTS5 倒排索引）+ 本地盘；支持安装时一键切换 <strong>MySQL 8.0（<code>FULLTEXT ngram</code>）</strong> 与 <strong>S3 / MinIO 对象存储透明归档回放</strong>。
+- <strong>真正跨平台（服务端 + Agent 均原生支持 BSD）</strong>：
+  - <strong>Linux</strong>：eBPF CO-RE + BPF LSM 同步 <code>-EPERM</code> 阻断 + VFS 对象防绕过 + <code>fentry</code> 终端录像 + <code>nftables</code> WireGuard 零信任隔离。
+  - <strong>FreeBSD / OpenBSD / NetBSD</strong>：管理端原生跑在 BSD（零 Docker/Python/Redis，原生驱动 <code>if_wg(4)</code>/<code>wg(4)</code> + <code>pf(4)</code> 锚点与 <code>pfctl -ss</code> 流量审计）；Agent 端提供 <strong>L1（通用反向 SSH 隧道 + <code>ForceCommand</code> PTY 同步拦截 + <code>pf(4)</code> 防绕过）</strong> 与 <strong>L2（FreeBSD 原生 <code>/dev/auditpipe</code> OpenBSM + <code>snp(4)</code> 旁路录像）</strong>。
+- <strong>企业安全与治理完备</strong>：RFC 6238 TOTP MFA（防重放 + 8 组恢复码 + 离线 QR）、LDAP/AD、OIDC SSO、细粒度 RBAC（用户组 ↔ 时间窗与 SSH/SFTP 上传·下载·删除分离鉴权）、个人 SSH 公钥登录、多机批量命令熔断、SSH 密码/Ed25519 密钥验证后原子轮换、跨全站录像搜屏并精确到 <code>0.1s</code> 直跳回放高亮。</p>
+</blockquote>
+<h3>快速构建与部署速查</h3>
+<p>```bash</p>
+<h1>1. 本地编译（无需安装 Node 若使用已打包 web/dist）</h1>
+<p>make build                              # 生成 ./op-audit</p>
+<h1>2. 一键交叉编译 Linux + FreeBSD/OpenBSD/NetBSD (amd64/arm64) 全部静态发行包</h1>
+<p>sh deploy/bsd/build-bsd-release.sh      # 输出至 dist/op-audit-*</p>
+<h1>3. 启动中心管理后台（SQLite FTS5 零依赖模式，监听 Web :8080 + 原生 SSH 网关 :2222）</h1>
+<p>./op-audit -mode server -web-addr :8080 -ssh-gateway-addr :2222 -db ./audit.db -rules ./rules.yaml -records ./records</p>
+<h1>4. Linux / BSD 一键安装向导（支持 sqlite / mysql / mysql-s3 三档存储方案）</h1>
+<p>sudo bash deploy/install.sh             # Linux (systemd)
+sudo sh deploy/bsd/install-bsd.sh       # FreeBSD / OpenBSD / NetBSD (rc.d)</p>
+<h1>5. 生成 BSD pf(4) 防绕过规则 + sshd ForceCommand 同步审计配置片段</h1>
+<p>./op-audit -mode print-bsd-setup -bastion-ips 10.0.0.10/32 -ssh-port 22
+```</p></div>
+        <div class="hero-tags">
+          <span class="hero-tag">eBPF CO-RE + BPF LSM</span>
+          <span class="hero-tag">VFS 内核对象防护</span>
+          <span class="hero-tag">无侵入 PTY 录像 (.cast.gz)</span>
+          <span class="hero-tag">1 Server + N Agents 多机汇总</span>
+          <span class="hero-tag">Go + SQLite + React 单二进制</span>
+          <span class="hero-tag">-c 配置文件 &amp; systemd</span>
+        </div>
+      </header>
+
+      <section class="toc-card" aria-label="章节目录">
+        <div class="toc-card-title">
+          <span>章节索引（目录）</span>
+          <span class="toc-hint">点击任意章节快速跳转，左侧导航栏支持关键词检索与实时定位</span>
+        </div>
+        <ul class="toc-grid">
+<li class="toc-row toc-l2"><a href="#sec-1" class="toc-link"><span class="toc-title">1. 项目概述与系统架构</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-1-1" class="toc-link"><span class="toc-title">1.1 技术栈</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-1-2" class="toc-link"><span class="toc-title">1.2 运行模式对比</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-1-3" class="toc-link"><span class="toc-title">1.3 系统架构拓扑</span></a></li>
+<li class="toc-row toc-l2"><a href="#sec-2" class="toc-link"><span class="toc-title">2. 核心功能详解</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-2-1" class="toc-link"><span class="toc-title">2.1 无侵入内核态终端录像</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-2-2" class="toc-link"><span class="toc-title">2.2 渐进式混合 BPF LSM 纵深拦截</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-2-3" class="toc-link"><span class="toc-title">2.3 多机汇总与断网续传</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-2-4" class="toc-link"><span class="toc-title">2.4 Web 安全审计管理后台与 RBAC 权限</span></a></li>
+<li class="toc-row toc-l2"><a href="#sec-3" class="toc-link"><span class="toc-title">3. 项目目录结构</span></a></li>
+<li class="toc-row toc-l2"><a href="#sec-4" class="toc-link"><span class="toc-title">4. 环境要求与编译构建</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-4-1" class="toc-link"><span class="toc-title">4.1 运行环境要求</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-4-2" class="toc-link"><span class="toc-title">4.2 编译依赖与构建命令</span></a></li>
+<li class="toc-row toc-l2"><a href="#sec-5" class="toc-link"><span class="toc-title">5. 部署指南</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-5-1" class="toc-link"><span class="toc-title">5.1 方式一：多机集群生产部署（systemd + .conf，推荐）</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-5-2" class="toc-link"><span class="toc-title">5.2 方式二：单机一体化模式（all-in-one）</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-5-3" class="toc-link"><span class="toc-title">5.3 方式三：快速演示模式（免 root）</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-5-4" class="toc-link"><span class="toc-title">5.4 标准安装目录与权限规划</span></a></li>
+<li class="toc-row toc-l2"><a href="#sec-6" class="toc-link"><span class="toc-title">6. 配置参考（命令行、配置文件与环境变量）</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-6-1" class="toc-link"><span class="toc-title">6.1 配置文件格式与优先级</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-6-2" class="toc-link"><span class="toc-title">6.2 全量运行时参数对照表</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-6-3" class="toc-link"><span class="toc-title">6.3 配置文件模板示例</span></a></li>
+<li class="toc-row toc-l2"><a href="#sec-7" class="toc-link"><span class="toc-title">7. 策略规则参考（rules.yaml 完整规范）</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-7-1" class="toc-link"><span class="toc-title">7.1 recording 终端录像配置</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-7-2" class="toc-link"><span class="toc-title">7.2 lsm BPF LSM 全局配置</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-7-3" class="toc-link"><span class="toc-title">7.3 command_rules 高危命令规则规范</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-7-4" class="toc-link"><span class="toc-title">7.4 vfs_rules BPF LSM VFS 对象级防护规则规范</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-7-5" class="toc-link"><span class="toc-title">7.5 alerting 告警与录像联动配置</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-7-6" class="toc-link"><span class="toc-title">7.6 内置默认规则一览</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-7-7" class="toc-link"><span class="toc-title">7.7 自定义规则扩展示例</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-7-8" class="toc-link"><span class="toc-title">7.8 内核态规则容量与边界限制</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-7-9" class="toc-link"><span class="toc-title">7.9 规则热更新的 3 种方式</span></a></li>
+<li class="toc-row toc-l2"><a href="#sec-8" class="toc-link"><span class="toc-title">8. 日常使用与运维手册</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-8-1" class="toc-link"><span class="toc-title">8.1 上线初始化安全检查清单</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-8-2" class="toc-link"><span class="toc-title">8.2 常用运维命令速查</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-8-3" class="toc-link"><span class="toc-title">8.3 安全事件处置流程</span></a></li>
+<li class="toc-row toc-l2"><a href="#sec-9" class="toc-link"><span class="toc-title">9. REST API、Agent 协议与数据模型速查</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-9-1" class="toc-link"><span class="toc-title">9.1 Web 后台 REST API（/api/v1）</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-9-2" class="toc-link"><span class="toc-title">9.2 Agent 出向通讯协议（/api/v1/agent/*）</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-9-3" class="toc-link"><span class="toc-title">9.3 SQLite 核心数据表（audit.db）</span></a></li>
+<li class="toc-row toc-l2"><a href="#sec-10" class="toc-link"><span class="toc-title">10. 功能验证与常见问题排查（FAQ）</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-10-1" class="toc-link"><span class="toc-title">10.1 安全无破坏性验证用例</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-10-2" class="toc-link"><span class="toc-title">10.2 常见问题排查（FAQ）</span></a></li>
+        </ul>
+      </section>
+
+      <div class="doc-body pdf-body-start">
+<section class="chapter">
+<h2 id="sec-1" class="doc-heading level-2">1. 项目概述与系统架构</h2>
+<h3 id="sec-1-1" class="doc-heading level-3">1.1 技术栈</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">层级</th>
+<th style="text-align: left;">技术选型</th>
+<th style="text-align: left;">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Linux 主机内核传感</td>
+<td style="text-align: left;">C + eBPF CO-RE (<code>vmlinux.h</code> / <code>bpf2go</code>) + BPF LSM</td>
+<td style="text-align: left;"><code>fentry</code> 录像、<code>tracepoint</code> 参数解析、<code>lsm</code> 同步 <code>-EPERM</code> 拦截与 VFS 对象防护</td>
+</tr>
+<tr>
+<td style="text-align: left;">BSD 主机传感 (<code>HostSensor</code>)</td>
+<td style="text-align: left;">纯 Go OpenBSM (<code>/dev/auditpipe</code>) + <code>snp(4)</code> + <code>ForceCommand</code> PTY + <code>pf(4)</code></td>
+<td style="text-align: left;">零 C 内核模块支持 FreeBSD / OpenBSD / NetBSD 主机审计、同步阻断与反向隧道</td>
+</tr>
+<tr>
+<td style="text-align: left;">用户态引擎与服务端</td>
+<td style="text-align: left;">Go (<code>cilium/ebpf</code> + Gin + GORM + SQLite FTS5 / MySQL <code>ngram</code> + MinIO SDK)</td>
+<td style="text-align: left;"><code>CGO_ENABLED=0</code> 单文件静态编译，支持 SQLite/MySQL 与本地/S3-MinIO 透明归档</td>
+</tr>
+<tr>
+<td style="text-align: left;">Web 管理后台前端</td>
+<td style="text-align: left;">React + TypeScript + Tailwind CSS + <code>xterm.js</code> + <code>asciinema-player</code></td>
+<td style="text-align: left;">通过 <code>//go:embed all:web/dist</code> 内嵌进二进制，零外部静态资源依赖</td>
+</tr>
+<tr>
+<td style="text-align: left;">配置与服务托管</td>
+<td style="text-align: left;"><code>.conf</code>/<code>.yaml</code> 配置加载器 + <code>systemd</code> (Linux) / <code>rc.d</code> (FreeBSD·OpenBSD·NetBSD)</td>
+<td style="text-align: left;">支持 <code>-c xxx.conf</code> 与 <code>SIGHUP</code> 无撕裂热更新</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="sec-1-2" class="doc-heading level-3">1.2 运行模式对比</h3>
+<p>同一个二进制文件 <code>op-audit</code> 通过 <code>-mode</code>（或配置文件 <code>mode = ...</code>）切换角色：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">模式</th>
+<th style="text-align: center;">需要 <code>root</code></th>
+<th style="text-align: center;">加载内核传感</th>
+<th style="text-align: center;">启动 Web/DB</th>
+<th style="text-align: left;">典型场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>server</code></td>
+<td style="text-align: center;">否（WireGuard 内核同步需 root）</td>
+<td style="text-align: center;">否</td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;"><strong>多机集群中心管理后台</strong>（支持 Linux 与 FreeBSD/OpenBSD/NetBSD 原生运行）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>agent</code></td>
+<td style="text-align: center;">是（Linux eBPF / FreeBSD auditpipe）</td>
+<td style="text-align: center;">是</td>
+<td style="text-align: center;">否</td>
+<td style="text-align: left;"><strong>被管主机守护进程</strong>，零监听端口，主动出向连接中心 Server 并建立反向 SSH 隧道</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>all-in-one</code></td>
+<td style="text-align: center;">是</td>
+<td style="text-align: center;">是</td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;"><strong>单机一体化</strong>，本机审计防护 + 内置 Web 后台（同时也可接收远端 Agent）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>pty-wrapper</code></td>
+<td style="text-align: center;">否（由 <code>sshd ForceCommand</code> 调用）</td>
+<td style="text-align: center;">否</td>
+<td style="text-align: center;">否</td>
+<td style="text-align: left;"><strong>BSD/Linux 通用直连 SSH 同步拦截与 PTY 录像包装器</strong>，经本地 Unix Socket 回传 Agent</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>print-bsd-setup</code></td>
+<td style="text-align: center;">否</td>
+<td style="text-align: center;">否</td>
+<td style="text-align: center;">否</td>
+<td style="text-align: left;">一键输出防注入的 BSD <code>pf(4)</code> 零信任锚点与 <code>sshd_config ForceCommand</code> 配置片段</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="sec-1-3" class="doc-heading level-3">1.3 系统架构拓扑</h3>
+<div class="arch-svg-wrap">
+<svg viewBox="0 0 860 442" width="100%" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="系统架构拓扑图">
+  <defs>
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 8.5 5 L 0 8.5 z" fill="#475569"/>
+    </marker>
+    <linearGradient id="agentHdr" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e3a5f"/>
+    </linearGradient>
+    <linearGradient id="srvHdr" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="100%" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Box 1: Host Agent -->
+  <rect x="8" y="8" width="844" height="236" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.4"/>
+  <rect x="8" y="8" width="844" height="30" rx="10" fill="url(#agentHdr)"/>
+  <rect x="8" y="28" width="844" height="10" fill="url(#agentHdr)"/>
+  <text x="22" y="28" fill="#ffffff" font-family="Noto Sans CJK SC, sans-serif" font-size="12.5" font-weight="700">被管 Linux 主机 (Agent × N) — 零监听端口 · eBPF 内核态采集与阻断</text>
+
+  <!-- Kernel Space Box -->
+  <rect x="22" y="48" width="548" height="104" rx="7" fill="#ffffff" stroke="#93c5fd" stroke-width="1.2"/>
+  <text x="34" y="66" fill="#1e3a8a" font-family="Noto Sans CJK SC, sans-serif" font-size="11" font-weight="700">内核态 eBPF CO-RE + BPF LSM</text>
+
+  <rect x="34" y="74" width="256" height="31" rx="5" fill="#eff6ff" stroke="#bfdbfe"/>
+  <text x="43" y="87" fill="#0f172a" font-family="Noto Sans Mono CJK SC, monospace" font-size="9.5" font-weight="700">fentry/pty_write · tty_do_resize</text>
+  <text x="43" y="100" fill="#475569" font-family="Noto Sans CJK SC, sans-serif" font-size="9">令牌桶限流 (512KB/s, 1MB突发) · loginuid/ns</text>
+
+  <rect x="300" y="74" width="258" height="31" rx="5" fill="#fef2f2" stroke="#fecaca"/>
+  <text x="309" y="87" fill="#991b1b" font-family="Noto Sans Mono CJK SC, monospace" font-size="9.5" font-weight="700">tp/execve(at) + lsm/bprm_check</text>
+  <text x="309" y="100" fill="#7f1d1d" font-family="Noto Sans CJK SC, sans-serif" font-size="9">15参数解析 + CWD/路径规范化 → 同步 -EPERM</text>
+
+  <rect x="34" y="112" width="524" height="31" rx="5" fill="#fff7ed" stroke="#fed7aa"/>
+  <text x="43" y="125" fill="#9a3412" font-family="Noto Sans Mono CJK SC, monospace" font-size="9.5" font-weight="700">lsm/file_open · lsm/path_unlink · lsm/path_rmdir · lsm/inode_rename</text>
+  <text x="43" y="138" fill="#7c2d12" font-family="Noto Sans CJK SC, sans-serif" font-size="9">VFS 对象级防绕过（拦截脚本/重定向/改名二进制 · 支持作用域与 exempt_comms 豁免）</text>
+
+  <!-- RingBuf & Dual-Bank Maps Box -->
+  <rect x="598" y="48" width="240" height="48" rx="7" fill="#0f172a" stroke="#334155"/>
+  <text x="718" y="69" text-anchor="middle" fill="#60a5fa" font-family="Noto Sans Mono CJK SC, monospace" font-size="11" font-weight="700">BPF RingBuf</text>
+  <text x="718" y="85" text-anchor="middle" fill="#cbd5e1" font-family="Noto Sans CJK SC, sans-serif" font-size="9.5">零拷贝事件流（录像 / 阻断 / 告警）</text>
+
+  <rect x="598" y="104" width="240" height="48" rx="7" fill="#f1f5f9" stroke="#cbd5e1"/>
+  <text x="718" y="124" text-anchor="middle" fill="#0f172a" font-family="Noto Sans CJK SC, sans-serif" font-size="10.5" font-weight="700">双缓冲 BPF 规则 Map (Bank 0/1)</text>
+  <text x="718" y="140" text-anchor="middle" fill="#475569" font-family="Noto Sans CJK SC, sans-serif" font-size="9">cmd / target / vfs / exempt 原子切换</text>
+
+  <!-- Arrows Kernel -> RingBuf -->
+  <line x1="570" y1="72" x2="594" y2="72" stroke="#2563eb" stroke-width="1.6" marker-end="url(#arrowBlue)"/>
+
+  <!-- User Space Agent Box -->
+  <rect x="22" y="164" width="816" height="68" rx="7" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.2"/>
+  <text x="34" y="182" fill="#0f172a" font-family="Noto Sans CJK SC, sans-serif" font-size="10.8" font-weight="700">用户态 Agent 守护进程 (op-audit -mode agent -c /etc/op-audit/agent.conf)</text>
+
+  <rect x="34" y="190" width="254" height="33" rx="5" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="44" y="204" fill="#0f172a" font-family="Noto Sans CJK SC, sans-serif" font-size="9.8" font-weight="700">SessionManager 录像引擎</text>
+  <text x="44" y="217" fill="#475569" font-family="Noto Sans CJK SC, sans-serif" font-size="8.8">UTF-8 修复 · 流式 .cast.gz · 阻断横幅注入</text>
+
+  <rect x="300" y="190" width="256" height="33" rx="5" fill="#f8fafc" stroke="#e2e8f0"/>
+  <text x="310" y="204" fill="#0f172a" font-family="Noto Sans CJK SC, sans-serif" font-size="9.8" font-weight="700">RuleSyncer 原子热更新</text>
+  <text x="310" y="217" fill="#475569" font-family="Noto Sans CJK SC, sans-serif" font-size="8.8">中心策略同步 / SIGHUP 无撕裂热刷内核</text>
+
+  <rect x="568" y="190" width="258" height="33" rx="5" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="578" y="204" fill="#1e3a8a" font-family="Noto Sans CJK SC, sans-serif" font-size="9.8" font-weight="700">AgentClient + 断网 Spool 队列</text>
+  <text x="578" y="217" fill="#1e40af" font-family="Noto Sans CJK SC, sans-serif" font-size="8.8">心跳 · 批量事件 · SHA-256 录像上传 · 补传</text>
+
+  <!-- Arrows RingBuf -> User, User -> Maps -->
+  <line x1="718" y1="96" x2="718" y2="100" stroke="#94a3b8" stroke-width="0"/>
+  <path d="M 838 72 L 846 72 L 846 174 L 839 174" fill="none" stroke="#2563eb" stroke-width="1.4" marker-end="url(#arrowBlue)"/>
+  <line x1="650" y1="164" x2="650" y2="155" stroke="#475569" stroke-width="1.4" marker-end="url(#arrowSlate)"/>
+
+  <!-- Network Channel -->
+  <line x1="430" y1="244" x2="430" y2="292" stroke="#2563eb" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <rect x="238" y="253" width="384" height="30" rx="15" fill="#eff6ff" stroke="#2563eb" stroke-width="1.2"/>
+  <text x="430" y="266" text-anchor="middle" fill="#1e3a8a" font-family="Noto Sans CJK SC, sans-serif" font-size="9.8" font-weight="700">主动出向 HTTP / HTTPS (/api/v1/agent/*)</text>
+  <text x="430" y="278" text-anchor="middle" fill="#1d4ed8" font-family="Noto Sans Mono CJK SC, monospace" font-size="8.5">认证：X-Agent-ID + Bearer &lt;agent_token&gt; · 幂等去重 · 策略版本拉取</text>
+
+  <!-- Outer Box 2: Central Server -->
+  <rect x="8" y="296" width="844" height="138" rx="10" fill="#f8fafc" stroke="#93c5fd" stroke-width="1.4"/>
+  <rect x="8" y="296" width="844" height="30" rx="10" fill="url(#srvHdr)"/>
+  <rect x="8" y="316" width="844" height="10" fill="url(#srvHdr)"/>
+  <text x="22" y="316" fill="#ffffff" font-family="Noto Sans CJK SC, sans-serif" font-size="12.5" font-weight="700">中心管理服务器 (Server × 1) — 低权限用户 op-audit · 推荐前置 Nginx HTTPS</text>
+
+  <rect x="22" y="336" width="260" height="86" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="34" y="355" fill="#1e3a8a" font-family="Noto Sans CJK SC, sans-serif" font-size="10.8" font-weight="700">Gin REST API + JWT + RBAC</text>
+  <text x="34" y="373" fill="#334155" font-family="Noto Sans CJK SC, sans-serif" font-size="9.2">· 分级账号：admin / viewer 实时鉴权</text>
+  <text x="34" y="389" fill="#334155" font-family="Noto Sans CJK SC, sans-serif" font-size="9.2">· Agent 注册/心跳/事件/录像/策略接口</text>
+  <text x="34" y="405" fill="#334155" font-family="Noto Sans CJK SC, sans-serif" font-size="9.2">· 全量后台操作审计 (operation_logs)</text>
+
+  <rect x="296" y="336" width="266" height="86" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="308" y="355" fill="#1e3a8a" font-family="Noto Sans CJK SC, sans-serif" font-size="10.8" font-weight="700">SQLite (WAL) + 集中录像归档</text>
+  <text x="308" y="373" fill="#334155" font-family="Noto Sans CJK SC, sans-serif" font-size="9.2">· 7张核心表：agents / policy_versions /</text>
+  <text x="308" y="389" fill="#334155" font-family="Noto Sans CJK SC, sans-serif" font-size="9.2">  tty_sessions / audit_events / users ...</text>
+  <text x="308" y="405" fill="#334155" font-family="Noto Sans Mono CJK SC, monospace" font-size="8.6">· records/&lt;agent_id&gt;/&lt;YYYY-MM&gt;/*.cast.gz</text>
+
+  <rect x="576" y="336" width="262" height="86" rx="7" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="588" y="355" fill="#1e3a8a" font-family="Noto Sans CJK SC, sans-serif" font-size="10.8" font-weight="700">内嵌 React Web 安全管理台</text>
+  <text x="588" y="373" fill="#334155" font-family="Noto Sans CJK SC, sans-serif" font-size="9.2">· 安全态势大屏 &amp; 主机节点管理</text>
+  <text x="588" y="389" fill="#334155" font-family="Noto Sans CJK SC, sans-serif" font-size="9.2">· asciinema-player 回放 + 全文检索</text>
+  <text x="588" y="405" fill="#334155" font-family="Noto Sans CJK SC, sans-serif" font-size="9.2">· 策略在线编辑、版本发布与全网热生效</text>
+</svg>
+</div>
+</section>
+<section class="chapter">
+<h2 id="sec-2" class="doc-heading level-2">2. 核心功能详解</h2>
+<h3 id="sec-2-1" class="doc-heading level-3">2.1 无侵入内核态终端录像</h3>
+<ul>
+<li><strong>采集点</strong>：挂载 <code>fentry/pty_write</code> 与 <code>fentry/tty_do_resize</code>，完整捕获终端输出与行列尺寸变更。</li>
+<li><strong>身份穿透与容器隔离</strong>：<ul>
+<li>自动读取 <code>task-&gt;loginuid</code>，即使用户执行 <code>su</code> / <code>sudo -i</code> 切为 <code>root</code>，仍可精准追踪原始登录账号。</li>
+<li>会话唯一键包含 <code>mnt_ns_inum</code>（Mount Namespace ID）与 <code>tty_name</code>，严格区分宿主机与不同容器的同名 <code>pts/0</code>。</li>
+</ul>
+</li>
+<li><strong>高吞吐防护与保真归档</strong>：<ul>
+<li>内核态单会话令牌桶限流（速率 <code>512 KB/s</code>，突发 <code>1 MB</code>，单次 <code>pty_write</code> 最多切分 <code>8 KB</code>），超限时发送 <code>TRUNCATED</code> 事件防止刷屏打爆 RingBuf 与磁盘。</li>
+<li>用户态自动处理多字节 UTF-8 字符跨分片截断，避免回放乱码。</li>
+<li>实时流式压缩写入 <code>.cast.gz</code>；空闲超过 <code>idle_timeout</code>（默认 <code>10m</code>）或收到 <code>SIGTERM</code>/<code>SIGINT</code> 时自动完整归档。</li>
+<li>支持在录像流中自动注入醒目的阻断/告警横幅（<code>inject_tty_banner: true</code>），回放时直观可见。</li>
+</ul>
+</li>
+</ul>
+<h3 id="sec-2-2" class="doc-heading level-3">2.2 渐进式混合 BPF LSM 纵深拦截</h3>
+<ol>
+<li><strong>命令级精准拦截（对抗参数与路径绕过）</strong>：<ul>
+<li>同时覆盖 <code>execve</code> 与 <code>execveat</code> 系统调用。</li>
+<li>检查前 <code>15</code> 个参数（<code>argv[1..15]</code>），支持任意选项重排（如 <code>rm /data -rf</code>）、合并短选项（<code>-rf</code>）、<code>--</code> 参数分隔符以及 <code>dd</code> 的 <code>of=&lt;path&gt;</code> 提取。</li>
+<li>在内核态执行路径规范化（消除多余 <code>/</code>、<code>.</code> 与 <code>..</code>，如 <code>/tmp/../data</code> → <code>/data</code>）并自动沿 <code>dentry</code> 向上拼接当前工作目录（CWD，最多 10 层），封堵 <code>cd / &amp;&amp; rm -rf data</code> 或 <code>cd /data &amp;&amp; rm -rf .</code> 绕过。</li>
+<li>BPF LSM 激活时，由 <code>lsm/bprm_check_security</code> 在新程序执行前同步返回 <code>-EPERM</code>（<code>Permission denied</code>），无异步竞争窗口。</li>
+</ul>
+</li>
+<li><strong>VFS 内核对象级防绕过（对抗脚本/重定向/改名二进制）</strong>：<ul>
+<li><code>lsm/file_open</code>：拦截以写/追加/截断模式打开受保护文件或块设备（如 <code>python3 -c 'open("/etc/shadow","a")'</code>、<code>echo &gt; /dev/sda</code>）。</li>
+<li><code>lsm/path_unlink</code> + <code>lsm/path_rmdir</code>：拦截对受保护文件/目录的删除调用（若内核未开启 <code>CONFIG_SECURITY_PATH</code>，自动回退到 <code>lsm/inode_unlink</code> + <code>lsm/inode_rmdir</code>）。</li>
+<li><code>lsm/inode_rename</code>：拦截通过 <code>mv</code> / <code>rename()</code> 移走或覆写受保护目标。</li>
+<li>支持作用域分级（<code>tty_only</code> / <code>login_or_tty</code> / <code>all</code>）与进程名白名单豁免（<code>exempt_comms</code>，如 <code>passwd</code>、<code>visudo</code>、<code>useradd</code>），避免误杀合法系统维护工具。</li>
+</ul>
+</li>
+<li><strong>自动探测与平滑降级</strong>：<ul>
+<li>启动时读取 <code>/sys/kernel/security/lsm</code> 与内核 BTF；未启用 <code>bpf</code> LSM 的内核（在 <code>lsm.mode: auto</code> 下）自动裁剪 LSM 程序并降级为 Tracepoint + <code>SIGKILL</code>，零改造开箱运行。</li>
+</ul>
+</li>
+<li><strong>双缓冲原子热更新</strong>：<ul>
+<li><code>cmd_rules_map</code>、<code>target_rules_map</code>、<code>vfs_rules_map</code>、<code>exempt_comms_map</code> 均采用双缓冲槽（<code>bank 0 / bank 1</code>）；更新规则时先写入非活跃槽，再原子翻转 <code>runtime_cfg_map.active_bank</code>，全程零中断、无撕裂。</li>
+</ul>
+</li>
+</ol>
+<h3 id="sec-2-3" class="doc-heading level-3">2.3 多机汇总与断网续传</h3>
+<ul>
+<li><strong>安全接入模型</strong>：<ul>
+<li>中心生成或指定集群注册密钥 <code>enroll_token</code>；Agent 首次启动注册后换取每机独立 <code>agent_token</code>，并持久化在 <code>&lt;spool-dir&gt;/agent_cred.json</code>。</li>
+<li>服务端数据库仅存储 <code>agent_token</code> 的 SHA-256 哈希；管理员在后台禁用某主机后，其凭证立即返回 <code>403</code> 失效。</li>
+</ul>
+</li>
+<li><strong>数据流与可靠性</strong>：<ul>
+<li><strong>高危事件即时上报</strong>：<code>BLOCKED</code> 与 <code>CRITICAL</code> 事件毫秒级触发批量上报（单批最多 500 条），通过全局 <code>event_uid</code> 幂等去重。</li>
+<li><strong>会话同步与录像上传</strong>：活跃会话按 <code>flush_interval</code> 同步进度，归档后自动计算 SHA-256 并通过 <code>PUT /api/v1/agent/sessions/:uid/upload</code> 流式上传（单文件上限 <code>100 MB</code>），中心按 <code>records/&lt;agent_id&gt;/&lt;YYYY-MM&gt;/</code> 归档。</li>
+<li><strong>离线 Spool 队列</strong>：中心不可达时，Agent 自动将失败的事件、会话更新、待传录像写入 <code>&lt;spool-dir&gt;/{events,sessions,uploads}/</code>，后台定时重试补传（事件/会话每 10s，录像上传每 3s），优雅退出时尝试排空并保留未完成任务。</li>
+<li><strong>离线状态检测</strong>：服务端超过 <code>90s</code> 未收到心跳即自动将主机标记为 <code>offline</code>。</li>
+</ul>
+</li>
+<li><strong>中心化策略版本分发</strong>：<ul>
+<li>管理员在 Web 后台保存 <code>rules.yaml</code> 后，服务端自动生成递增版本号写入 <code>policy_versions</code> 表。</li>
+<li>各在线 Agent 通过心跳发现版本号落后时，自动拉取最新 YAML、校验并缓存到 <code>&lt;spool-dir&gt;/rules_synced.yaml</code>、原子热更新内核 BPF Map，并回传 <code>ack</code> 状态。</li>
+</ul>
+</li>
+</ul>
+<h3 id="sec-2-4" class="doc-heading level-3">2.4 Web 安全审计管理后台与 RBAC 权限</h3>
+<p>Web 后台内置 8 大功能页面：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">页面</th>
+<th style="text-align: left;">核心能力</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>安全态势大屏</strong> (<code>DashboardPage</code>)</td>
+<td style="text-align: left;">集群在线节点数、最新策略版本、会话/阻断/告警统计、7 日趋势图、严重度与拦截来源分布、Top 规则/命令/主机排行、支持按主机筛选</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>主机节点管理</strong> (<code>AgentsPage</code>)</td>
+<td style="text-align: left;">查看所有 Agent 状态、内核/OS 信息、BPF LSM 与挂载 Hook、策略版本同步进度、Spool 积压数；支持分组/禁用/删除、复制接入命令、轮换注册密钥</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>终端会话与录像</strong> (<code>SessionsPage</code>)</td>
+<td style="text-align: left;">按主机、用户名、TTY、状态、仅含告警、时间段检索会话；内嵌 <code>asciinema-player</code> 支持倍速、空闲跳过、<strong>安全事件时间轴跳转</strong>与<strong>录像全文关键词检索</strong></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>安全审计事件</strong> (<code>EventsPage</code>)</td>
+<td style="text-align: left;">全维度搜索（主机/类型/级别/来源/规则/命令/路径/处置状态/时间范围）、事件处置流转与备注、一键跳转到对应会话录像时间点、CSV 导出</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>策略规则中心</strong> (<code>RulesPage</code>)</td>
+<td style="text-align: left;">表单化与 YAML 双模式编辑录像/LSM/命令规则/VFS 规则/告警联动，查看全局策略发布历史与集群版本同步状态，一键保存并全网热生效</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>分级账号管理</strong> (<code>UsersPage</code>)</td>
+<td style="text-align: left;">创建/启用/禁用/改密/调整角色/删除账号，支持最后管理员保护（防误锁）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>后台操作审计</strong> (<code>OpLogsPage</code>)</td>
+<td style="text-align: left;">全量记录登录、改密、规则修改、事件处置、节点管理、用户变更等后台操作及客户端 IP</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>个人账户与登录</strong> (<code>LoginPage</code>)</td>
+<td style="text-align: left;">JWT (HS256, 24h) 认证、实时查库校验禁用/降级状态、支持自助修改密码</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>分级角色（RBAC）权限矩阵</strong>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">功能模块 / 操作</th>
+<th style="text-align: center;"><code>admin</code>（管理员）</th>
+<th style="text-align: center;"><code>viewer</code>（普通只读查看用户）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">态势大屏、主机列表、策略版本、规则查看</td>
+<td style="text-align: center;">允许</td>
+<td style="text-align: center;">允许</td>
+</tr>
+<tr>
+<td style="text-align: left;">会话检索、在线录像回放、录像全文检索</td>
+<td style="text-align: center;">允许</td>
+<td style="text-align: center;">允许</td>
+</tr>
+<tr>
+<td style="text-align: left;">审计日志检索与 CSV 导出</td>
+<td style="text-align: center;">允许</td>
+<td style="text-align: center;">允许</td>
+</tr>
+<tr>
+<td style="text-align: left;">后台操作审计日志查看</td>
+<td style="text-align: center;">允许</td>
+<td style="text-align: center;">允许（受限视角）</td>
+</tr>
+<tr>
+<td style="text-align: left;">修改本人登录密码</td>
+<td style="text-align: center;">允许</td>
+<td style="text-align: center;">允许</td>
+</tr>
+<tr>
+<td style="text-align: left;">审计事件处置（确认/解决/误报 + 备注）</td>
+<td style="text-align: center;">允许</td>
+<td style="text-align: center;">禁止 (<code>403</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;">删除录像会话 / 重扫磁盘录像索引</td>
+<td style="text-align: center;">允许</td>
+<td style="text-align: center;">禁止 (<code>403</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;">编辑并下发策略规则 / 手动重载规则</td>
+<td style="text-align: center;">允许</td>
+<td style="text-align: center;">禁止 (<code>403</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;">查看与轮换 <code>enroll_token</code>、编辑分组、禁用/删除主机</td>
+<td style="text-align: center;">允许</td>
+<td style="text-align: center;">禁止 (<code>403</code>)</td>
+</tr>
+<tr>
+<td style="text-align: left;">用户增删改、角色调整与重置密码</td>
+<td style="text-align: center;">允许</td>
+<td style="text-align: center;">禁止 (<code>403</code>)</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section class="chapter">
+<h2 id="sec-3" class="doc-heading level-2">3. 项目目录结构</h2>
+<pre><code class="language-text">op-audit/
+├── bpf/
+│   ├── tty_rec.h                 # 内核与用户态共享结构体与规则容量常量
+│   └── tty_rec.bpf.c             # eBPF 内核态程序 (录像 + 多命令解析 + BPF LSM 同步拦截与 VFS 防护)
+├── internal/
+│   ├── config/                   # -c / -config 配置文件加载器（支持 .conf 与 .yaml，命令行优先覆盖）
+│   ├── rules/                    # YAML 策略解析、编译、路径归一化与内核 LSM/BTF 探测
+│   ├── store/                    # GORM + Pure-Go SQLite 模型（用户/节点/策略版本/会话/事件/操作日志）
+│   ├── web/                      # Gin REST API、JWT+RBAC、Agent 通讯协议接口与内嵌 SPA 托管
+│   └── agentclient/              # Agent 远程注册、心跳、事件批量上报、断网 Spool、录像上传与策略拉取
+├── deploy/
+│   ├── config/                   # server.conf / agent.conf 运行配置文件模板
+│   ├── systemd/                  # op-audit-server.service / op-audit-agent.service
+│   └── install.sh                # 一键安装 systemd 服务、op-audit 系统用户与目录权限脚本
+├── docs/
+│   ├── GUIDE.md                  # 完整独立版 Markdown 手册
+│   ├── GUIDE.html                # 带左侧交互章节索引与检索的离线 HTML 手册
+│   ├── GUIDE.pdf                 # 带书签大纲树与页码目录的 A4 PDF 手册
+│   └── build_docs.py             # 一键同步 Markdown 并生成 HTML / PDF 手册的脚本
+├── web/                          # React + TypeScript + Tailwind + asciinema-player 管理后台源码
+├── web_embed.go                  # //go:embed all:web/dist 嵌入静态前端
+├── main.go                       # all-in-one / server / agent 三模式统一入口
+├── rules.yaml                    # 默认录像、BPF LSM、多命令与 VFS 防护策略
+└── Makefile                      # 一键构建 vmlinux.h、eBPF、React 前端与静态 Go 单二进制
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="sec-4" class="doc-heading level-2">4. 环境要求与编译构建</h2>
+<h3 id="sec-4-1" class="doc-heading level-3">4.1 运行环境要求</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">角色</th>
+<th style="text-align: left;">系统与内核要求</th>
+<th style="text-align: left;">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><strong>中心 Server</strong></td>
+<td style="text-align: left;">任意 Linux x86_64/arm64（无特殊内核要求）</td>
+<td style="text-align: left;">无需 <code>root</code>，无需 eBPF/BTF，建议预留足够磁盘存放 SQLite 与 <code>.cast.gz</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>主机 Agent</strong></td>
+<td style="text-align: left;">Linux <code>5.8+</code> 且开启 <code>CONFIG_DEBUG_INFO_BTF=y</code> (<code>/sys/kernel/btf/vmlinux</code>)</td>
+<td style="text-align: left;">需 <code>root</code>（或 <code>CAP_BPF</code> + <code>CAP_PERFMON</code> + <code>CAP_SYS_ADMIN</code>）与 <code>LimitMEMLOCK=infinity</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>开启 BPF LSM（强烈推荐）</strong></td>
+<td style="text-align: left;">内核编译开启 <code>CONFIG_BPF_LSM=y</code>，且 <code>/sys/kernel/security/lsm</code> 包含 <code>bpf</code></td>
+<td style="text-align: left;">未开启时自动降级为 Tracepoint + <code>SIGKILL</code></td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>检查宿主机 BPF LSM 状态</strong>：</p>
+<pre><code class="language-bash"># 1. 检查内核 BTF 是否存在
+ls -l /sys/kernel/btf/vmlinux
+
+# 2. 检查当前激活的 LSM 列表是否包含 bpf
+cat /sys/kernel/security/lsm
+# 期望输出示例：landlock,lockdown,yama,integrity,apparmor,bpf
+</code></pre>
+<p><strong>若输出中不含 <code>bpf</code>，如何在 GRUB 中开启（以 Ubuntu/Debian 为例）</strong>：</p>
+<pre><code class="language-bash"># 编辑 /etc/default/grub，在 GRUB_CMDLINE_LINUX_DEFAULT 中追加 lsm 列表（保留原有 LSM 并在末尾加上 ,bpf）
+# 例如：GRUB_CMDLINE_LINUX_DEFAULT=&quot;quiet splash lsm=landlock,lockdown,yama,integrity,apparmor,bpf&quot;
+sudo update-grub
+sudo reboot
+</code></pre>
+<h3 id="sec-4-2" class="doc-heading level-3">4.2 编译依赖与构建命令</h3>
+<p>编译机需安装：<code>go &gt;= 1.22</code>、<code>clang</code>、<code>llvm-strip</code>（或 <code>llvm-strip-*</code>）、<code>bpftool</code>、<code>libbpf</code> 头文件（或内核 headers）、<code>node &gt;= 18</code> 与 <code>npm</code>。</p>
+<pre><code class="language-bash"># 1. 拉取 Go 依赖
+go mod tidy
+
+# 2. 一键全量构建：生成 vmlinux.h -&gt; 编译 eBPF (bpf2go) -&gt; 构建 React 前端 -&gt; 编译静态单二进制
+make all
+
+# 3. 运行全量单元测试（包含 ABI 对齐、配置解析、RBAC 与多机 E2E 协议测试）
+make test
+</code></pre>
+<blockquote>
+<p>说明：<code class="file-ref">Makefile</code> 已自动兼容缺失 <code>/usr/include/bpf/bpf_helpers.h</code>（自动回退 <code>/usr/src/linux-headers-$(uname -r)/tools/bpf/resolve_btfids/libbpf/include</code>）及缺失无版本号 <code>llvm-strip</code>（自动探测 <code>/usr/bin/llvm-strip-*</code>）的环境。</p>
+</blockquote>
+<p>常用 <code>make</code> 子目标：
+- <code>make vmlinux</code>：导出本机内核 <code>bpf/vmlinux.h</code>
+- <code>make generate</code>：执行 <code>go generate .</code> 生成 <code>bpf_bpfel.go</code> / <code>bpf_bpfel.o</code>
+- <code>make frontend</code>：编译 <code>web/</code> 前端至 <code>web/dist/</code>
+- <code>make build</code>：编译静态二进制 <code>op-audit</code>（<code>CGO_ENABLED=0</code>）
+- <code>make clean</code>：清理构建产物</p>
+</section>
+<section class="chapter">
+<h2 id="sec-5" class="doc-heading level-2">5. 部署指南</h2>
+<h3 id="sec-5-1" class="doc-heading level-3">5.1 方式一：多机集群生产部署（<code>systemd</code> + <code>.conf</code>，推荐）</h3>
+<p>使用项目内置的 <code class="file-ref">deploy/install.sh</code> 可自动完成二进制安装、目录与最小权限配置以及 <code>systemd</code> 注册。</p>
+<h4 id="sec-h4-1" class="doc-heading level-4">第一步：在中心管理机部署 Server</h4>
+<pre><code class="language-bash"># 1. 安装 Server 二进制、op-audit 系统用户、配置模板与 systemd 单元
+sudo ./deploy/install.sh server
+
+# 2. 编辑中心配置（修改初始密码、监听地址或自定义 enroll_token）
+sudo vim /etc/op-audit/server.conf
+
+# 3. 启动并设置开机自启
+sudo systemctl enable --now op-audit-server
+sudo systemctl status op-audit-server
+sudo journalctl -u op-audit-server -f
+</code></pre>
+<p>浏览器登录 <code>http://&lt;server-ip&gt;:8080</code>（默认 <code>admin</code> / <code>Admin@123456</code>，普通只读账号 <code>viewer</code> / <code>Viewer@123456</code>）：
+1. 首次登录后立即修改默认管理员与查看用户密码。
+2. 进入「<strong>主机节点管理 → 接入新主机</strong>」，获取集群注册密钥 <code>enroll_token</code>。</p>
+<h4 id="sec-h4-2" class="doc-heading level-4">第二步：在每台被管主机部署 Agent</h4>
+<p>将编译产物 <code>op-audit</code>、默认 <code>rules.yaml</code> 与 <code>deploy/</code> 目录拷贝到目标主机后执行：</p>
+<pre><code class="language-bash"># 1. 安装 Agent 二进制、数据目录、配置模板与 systemd 单元
+sudo ./deploy/install.sh agent
+
+# 2. 配置中心地址、enroll_token 与主机分组（权限自动锁定为 0600 root:root）
+sudo vim /etc/op-audit/agent.conf
+
+# 3. 启动并设置开机自启
+sudo systemctl enable --now op-audit-agent
+sudo systemctl status op-audit-agent
+sudo journalctl -u op-audit-agent -f
+</code></pre>
+<blockquote>
+<p>同机同时部署 Server 与 Agent：执行 <code>sudo ./deploy/install.sh all</code>。</p>
+</blockquote>
+<h4 id="sec-h4-3" class="doc-heading level-4">第三步：生产环境 HTTPS 反向代理建议（Nginx）</h4>
+<p>中心后台默认明文 HTTP 监听，<strong>强烈建议生产环境前置 Nginx/SLB 终止 TLS</strong>，并在 <code>server.conf</code> 中设置 <code>web_addr = "127.0.0.1:8080"</code>：</p>
+<pre><code class="language-nginx">server {
+    listen 443 ssl http2;
+    server_name audit.example.com;
+
+    ssl_certificate     /etc/nginx/ssl/audit.crt;
+    ssl_certificate_key /etc/nginx/ssl/audit.key;
+
+    # 匹配单个录像上传上限（100MB）
+    client_max_body_size 110M;
+
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 120s;
+    }
+}
+</code></pre>
+<p>若使用内网自签证书，在 Agent 侧 <code>agent.conf</code> 中配置 <code>ca_cert = "/etc/op-audit/ca.pem"</code>（生产请勿开启 <code>tls_skip_verify = true</code>）。</p>
+<h3 id="sec-5-2" class="doc-heading level-3">5.2 方式二：单机一体化模式（<code>all-in-one</code>）</h3>
+<p>适合单台核心服务器快速启用本机审计阻断 + Web 控制台（同时仍支持其他机器以 Agent 接入）：</p>
+<pre><code class="language-bash">sudo ./op-audit \
+  -mode all-in-one \
+  -web-addr :8080 \
+  -rules ./rules.yaml \
+  -db ./audit.db \
+  -records ./records
+</code></pre>
+<h3 id="sec-5-3" class="doc-heading level-3">5.3 方式三：快速演示模式（免 <code>root</code>）</h3>
+<p>仅启动中心后台并自动写入 3 台模拟主机、多段可播放 <code>.cast.gz</code> 演示录像与多类型审计事件（仅在空库时注入）：</p>
+<pre><code class="language-bash">./op-audit -mode server -seed-demo -web-addr :8080 -db ./demo.db -rules ./rules.yaml -records ./demo_records
+</code></pre>
+<h3 id="sec-5-4" class="doc-heading level-3">5.4 标准安装目录与权限规划</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">路径</th>
+<th style="text-align: left;">属主与权限</th>
+<th style="text-align: left;">用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>/usr/local/bin/op-audit</code></td>
+<td style="text-align: left;"><code>root:root</code> <code>0755</code></td>
+<td style="text-align: left;">静态主程序二进制</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>/etc/op-audit/</code></td>
+<td style="text-align: left;"><code>root:op-audit</code> <code>0770</code>（装 Server 时）</td>
+<td style="text-align: left;">配置与策略目录（允许 Server Web 后台原子保存 <code>rules.yaml</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>/etc/op-audit/rules.yaml</code></td>
+<td style="text-align: left;"><code>root:op-audit</code> <code>0660</code></td>
+<td style="text-align: left;">审计与阻断策略规则文件</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>/etc/op-audit/server.conf</code></td>
+<td style="text-align: left;"><code>root:op-audit</code> <code>0640</code></td>
+<td style="text-align: left;">中心 Server 运行配置文件</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>/etc/op-audit/agent.conf</code></td>
+<td style="text-align: left;"><code>root:root</code> <code>0600</code></td>
+<td style="text-align: left;">Agent 运行配置文件（含敏感 <code>enroll_token</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>/var/lib/op-audit/server/</code></td>
+<td style="text-align: left;"><code>op-audit:op-audit</code> <code>0750</code></td>
+<td style="text-align: left;">Server SQLite 数据库（<code>audit.db</code>）与集中录像目录（<code>records/</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>/var/lib/op-audit/agent/</code></td>
+<td style="text-align: left;"><code>root:root</code> <code>0750</code></td>
+<td style="text-align: left;">Agent 本地录像（<code>records/</code>）与断网缓冲（<code>spool/</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>/etc/systemd/system/op-audit-server.service</code></td>
+<td style="text-align: left;"><code>root:root</code> <code>0644</code></td>
+<td style="text-align: left;">Server systemd 单元（启用 <code>ProtectSystem=strict</code> 等沙箱加固）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>/etc/systemd/system/op-audit-agent.service</code></td>
+<td style="text-align: left;"><code>root:root</code> <code>0644</code></td>
+<td style="text-align: left;">Agent systemd 单元（<code>LimitMEMLOCK=infinity</code>、<code>OOMScoreAdjust=-500</code>、<code>ExecReload=HUP</code>）</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section class="chapter">
+<h2 id="sec-6" class="doc-heading level-2">6. 配置参考（命令行、配置文件与环境变量）</h2>
+<h3 id="sec-6-1" class="doc-heading level-3">6.1 配置文件格式与优先级</h3>
+<p>程序支持通过 <code>-c &lt;path&gt;</code> 或 <code>-config &lt;path&gt;</code> 加载运行时配置文件，支持两种格式：
+1. <strong><code>.conf</code> 格式（默认）</strong>：<code>key = value</code>，支持 <code>#</code> 或 <code>;</code> 注释、单/双引号包裹值、可选 INI <code>[section]</code> 节头（如 <code>[server]</code> / <code>[agent]</code>）。
+2. <strong><code>.yaml</code> / <code>.yml</code> 格式</strong>：标准平铺键值映射。</p>
+<p><strong>关键特性</strong>：</p>
+<ul>
+<li><strong>键名归一化</strong>：自动忽略大小写，并将下划线 <code>_</code> 与中划线 <code>-</code> 视为等价（如 <code>server_url</code> 等价于 <code>server-url</code>）。</li>
+<li><strong>严格校验</strong>：遇到未知配置项或非法值会在启动阶段立即报错退出，避免拼写错误静默失效。</li>
+<li><strong>四级生效优先级（从高到低）</strong>：<strong>命令行显式参数 &gt; <code>-c</code> 配置文件 &gt; 环境变量 &gt; 程序默认值</strong></li>
+</ul>
+<p>示例（以配置文件为基础，临时覆盖监听端口）：</p>
+<pre><code class="language-bash">./op-audit -c /etc/op-audit/server.conf -web-addr 127.0.0.1:9090
+</code></pre>
+<h3 id="sec-6-2" class="doc-heading level-3">6.2 全量运行时参数对照表</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">命令行参数</th>
+<th style="text-align: left;"><code>.conf</code> 推荐键名</th>
+<th style="text-align: left;">环境变量</th>
+<th style="text-align: left;">默认值</th>
+<th style="text-align: left;">适用模式</th>
+<th style="text-align: left;">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>-c</code> / <code>-config</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;"><code>""</code></td>
+<td style="text-align: left;">全部</td>
+<td style="text-align: left;">指定运行时配置文件路径（<code>.conf</code> 或 <code>.yaml</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-mode</code></td>
+<td style="text-align: left;"><code>mode</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;"><code>all-in-one</code></td>
+<td style="text-align: left;">全部</td>
+<td style="text-align: left;">运行模式：<code>all-in-one</code> | <code>server</code> | <code>agent</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-rules</code></td>
+<td style="text-align: left;"><code>rules</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;"><code>./rules.yaml</code></td>
+<td style="text-align: left;">全部</td>
+<td style="text-align: left;">YAML 策略文件路径</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-records</code></td>
+<td style="text-align: left;"><code>records</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;"><code>""</code>（取 <code>rules.yaml</code>）</td>
+<td style="text-align: left;">全部</td>
+<td style="text-align: left;">覆盖录像存储目录（空值时使用 <code>recording.output_dir</code>，再回退 <code>./records</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-lsm-mode</code></td>
+<td style="text-align: left;"><code>lsm_mode</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;"><code>""</code>（取 <code>rules.yaml</code>）</td>
+<td style="text-align: left;"><code>agent</code> / <code>all-in-one</code></td>
+<td style="text-align: left;">覆盖 BPF LSM 模式：<code>auto</code> | <code>enforce</code> | <code>disabled</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-web-addr</code></td>
+<td style="text-align: left;"><code>web_addr</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;"><code>:8080</code></td>
+<td style="text-align: left;"><code>server</code> / <code>all-in-one</code></td>
+<td style="text-align: left;">Web 后台监听地址（<code>all-in-one</code> 设为空可关闭 Web）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-web-only</code></td>
+<td style="text-align: left;"><code>web_only</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;"><code>false</code></td>
+<td style="text-align: left;"><code>server</code></td>
+<td style="text-align: left;"><code>-mode=server</code> 的兼容别名</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-web-dist</code></td>
+<td style="text-align: left;"><code>web_dist</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;"><code>""</code>（内嵌前端）</td>
+<td style="text-align: left;"><code>server</code> / <code>all-in-one</code></td>
+<td style="text-align: left;">开发调试用：指定外部前端静态目录覆盖内嵌资源</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-db</code></td>
+<td style="text-align: left;"><code>db</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;"><code>./audit.db</code></td>
+<td style="text-align: left;"><code>server</code> / <code>all-in-one</code></td>
+<td style="text-align: left;">SQLite 数据库文件路径</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-seed-demo</code></td>
+<td style="text-align: left;"><code>seed_demo</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;"><code>false</code></td>
+<td style="text-align: left;"><code>server</code> / <code>all-in-one</code></td>
+<td style="text-align: left;">空库首次启动时是否写入 3 台模拟节点与可播放演示录像</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-admin-pass</code></td>
+<td style="text-align: left;"><code>admin_pass</code></td>
+<td style="text-align: left;"><code>OP_AUDIT_ADMIN_PASS</code></td>
+<td style="text-align: left;"><code>Admin@123456</code></td>
+<td style="text-align: left;"><code>server</code> / <code>all-in-one</code></td>
+<td style="text-align: left;">首次建库时初始化的管理员 <code>admin</code> 密码</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-viewer-pass</code></td>
+<td style="text-align: left;"><code>viewer_pass</code></td>
+<td style="text-align: left;"><code>OP_AUDIT_VIEWER_PASS</code></td>
+<td style="text-align: left;"><code>Viewer@123456</code></td>
+<td style="text-align: left;"><code>server</code> / <code>all-in-one</code></td>
+<td style="text-align: left;">首次建库时初始化的查看用户 <code>viewer</code> 密码</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-jwt-secret</code></td>
+<td style="text-align: left;"><code>jwt_secret</code></td>
+<td style="text-align: left;"><code>OP_AUDIT_JWT_SECRET</code></td>
+<td style="text-align: left;"><code>""</code>（自动生成持久化）</td>
+<td style="text-align: left;"><code>server</code> / <code>all-in-one</code></td>
+<td style="text-align: left;">JWT 签名密钥；留空则首次随机生成并存于 SQLite <code>system_settings</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-enroll-token</code></td>
+<td style="text-align: left;"><code>enroll_token</code></td>
+<td style="text-align: left;"><code>OP_AUDIT_ENROLL_TOKEN</code></td>
+<td style="text-align: left;"><code>""</code>（Server 自动生成）</td>
+<td style="text-align: left;">全部</td>
+<td style="text-align: left;">Server：预设集群注册密钥；Agent：注册用集群密钥</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-server-url</code></td>
+<td style="text-align: left;"><code>server_url</code></td>
+<td style="text-align: left;"><code>OP_AUDIT_SERVER_URL</code></td>
+<td style="text-align: left;"><code>""</code></td>
+<td style="text-align: left;"><code>agent</code>（必填）</td>
+<td style="text-align: left;">中心管理后台地址（如 <code>https://audit.example.com</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-agent-id</code></td>
+<td style="text-align: left;"><code>agent_id</code></td>
+<td style="text-align: left;"><code>OP_AUDIT_AGENT_ID</code></td>
+<td style="text-align: left;"><code>""</code>（自动派生）</td>
+<td style="text-align: left;"><code>agent</code></td>
+<td style="text-align: left;">节点唯一 ID；留空则基于 <code>/etc/machine-id</code> 派生并持久化</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-group</code></td>
+<td style="text-align: left;"><code>group</code></td>
+<td style="text-align: left;"><code>OP_AUDIT_GROUP</code></td>
+<td style="text-align: left;"><code>default</code></td>
+<td style="text-align: left;"><code>agent</code> / <code>all-in-one</code></td>
+<td style="text-align: left;">主机资产分组名称（如 <code>prod-db</code>、<code>k8s-worker</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-spool-dir</code></td>
+<td style="text-align: left;"><code>spool_dir</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;"><code>./spool</code></td>
+<td style="text-align: left;"><code>agent</code></td>
+<td style="text-align: left;">本地断网缓存目录（存放未传数据、<code>agent_cred.json</code> 与 <code>rules_synced.yaml</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-heartbeat-sec</code></td>
+<td style="text-align: left;"><code>heartbeat_sec</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;"><code>15</code></td>
+<td style="text-align: left;"><code>agent</code></td>
+<td style="text-align: left;">心跳上报与策略版本探测间隔（秒，需小于服务端 90s 离线阈值）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-keep-local-records</code></td>
+<td style="text-align: left;"><code>keep_local_records</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;"><code>true</code></td>
+<td style="text-align: left;"><code>agent</code></td>
+<td style="text-align: left;">录像上传至中心并校验通过后，是否保留本机 <code>.cast.gz</code> 副本</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-tls-skip-verify</code></td>
+<td style="text-align: left;"><code>tls_skip_verify</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;"><code>false</code></td>
+<td style="text-align: left;"><code>agent</code></td>
+<td style="text-align: left;">连接 HTTPS 中心时是否跳过证书校验（仅测试用，生产勿开）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>-ca-cert</code></td>
+<td style="text-align: left;"><code>ca_cert</code></td>
+<td style="text-align: left;">—</td>
+<td style="text-align: left;"><code>""</code></td>
+<td style="text-align: left;"><code>agent</code></td>
+<td style="text-align: left;">连接自签 HTTPS 中心时指定的自定义 CA 证书 PEM 路径</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="sec-6-3" class="doc-heading level-3">6.3 配置文件模板示例</h3>
+<p>完整模板见 <code class="file-ref">deploy/config/server.conf</code> 与 <code class="file-ref">deploy/config/agent.conf</code>。</p>
+<p><strong>中心后台 <code>/etc/op-audit/server.conf</code> 生产示例</strong>：</p>
+<pre><code class="language-ini">[server]
+mode = server
+web_addr = &quot;127.0.0.1:8080&quot;
+rules = /etc/op-audit/rules.yaml
+db = /var/lib/op-audit/server/audit.db
+records = /var/lib/op-audit/server/records
+admin_pass = &quot;ChangeMe_StrongAdminPass!2026&quot;
+viewer_pass = &quot;ChangeMe_StrongViewerPass!2026&quot;
+seed_demo = false
+</code></pre>
+<p><strong>主机 Agent <code>/etc/op-audit/agent.conf</code> 生产示例</strong>：</p>
+<pre><code class="language-ini">[agent]
+mode = agent
+server_url = &quot;https://audit.example.com&quot;
+enroll_token = &quot;op_audit_enroll_xxxxxxxxxxxxxxxxxxxx&quot;
+group = &quot;prod-web&quot;
+rules = /etc/op-audit/rules.yaml
+records = /var/lib/op-audit/agent/records
+spool_dir = /var/lib/op-audit/agent/spool
+lsm_mode = &quot;auto&quot;
+heartbeat_sec = 15
+keep_local_records = false
+tls_skip_verify = false
+ca_cert = &quot;/etc/op-audit/ca.pem&quot;
+</code></pre>
+</section>
+<section class="chapter">
+<h2 id="sec-7" class="doc-heading level-2">7. 策略规则参考（<code>rules.yaml</code> 完整规范）</h2>
+<p>策略文件默认位于 <code class="file-ref">rules.yaml</code>（生产路径 <code>/etc/op-audit/rules.yaml</code>），包含 5 个核心配置段：<code>recording</code>、<code>lsm</code>、<code>command_rules</code>、<code>vfs_rules</code>、<code>alerting</code>。</p>
+<h3 id="sec-7-1" class="doc-heading level-3">7.1 <code>recording</code> 终端录像配置</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">字段</th>
+<th style="text-align: left;">类型</th>
+<th style="text-align: left;">默认值</th>
+<th style="text-align: center;">支持热更新</th>
+<th style="text-align: left;">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>enabled</code></td>
+<td style="text-align: left;"><code>bool</code></td>
+<td style="text-align: left;"><code>true</code></td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;">全局录像开关（关闭后即时暂停内核 <code>pty_write</code> 采集）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>output_dir</code></td>
+<td style="text-align: left;"><code>string</code></td>
+<td style="text-align: left;"><code>./records</code></td>
+<td style="text-align: center;">否（重启生效）</td>
+<td style="text-align: left;">本地录像输出目录（会被命令行/配置文件中的 <code>records</code> 覆盖）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>format</code></td>
+<td style="text-align: left;"><code>string</code></td>
+<td style="text-align: left;"><code>asciinema-v2-gzip</code></td>
+<td style="text-align: center;">—</td>
+<td style="text-align: left;">录像格式标识（输出 <code>.cast.gz</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>idle_timeout</code></td>
+<td style="text-align: left;"><code>duration</code></td>
+<td style="text-align: left;"><code>10m</code></td>
+<td style="text-align: center;">否（重启生效）</td>
+<td style="text-align: left;">会话无输出空闲超时后自动封口归档并触发上传</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>flush_interval</code></td>
+<td style="text-align: left;"><code>duration</code></td>
+<td style="text-align: left;"><code>30s</code></td>
+<td style="text-align: center;">否（重启生效）</td>
+<td style="text-align: left;">活跃会话定期刷盘与向中心同步进度的周期</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="sec-7-2" class="doc-heading level-3">7.2 <code>lsm</code> BPF LSM 全局配置</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">字段</th>
+<th style="text-align: left;">类型</th>
+<th style="text-align: left;">可选值 / 默认值</th>
+<th style="text-align: center;">支持热更新</th>
+<th style="text-align: left;">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>mode</code></td>
+<td style="text-align: left;"><code>string</code></td>
+<td style="text-align: left;"><code>auto</code>（默认）| <code>enforce</code> | <code>disabled</code></td>
+<td style="text-align: center;">否（启动决定挂载）</td>
+<td style="text-align: left;"><code>auto</code>：自动探测，支持则用 BPF LSM，否则降级 Tracepoint；<code>enforce</code>：强制要求 BPF LSM 否则退出；<code>disabled</code>：禁用 LSM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>vfs_protection</code></td>
+<td style="text-align: left;"><code>bool</code></td>
+<td style="text-align: left;"><code>true</code></td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;">是否开启 VFS 文件/目录/设备级对象防护</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>scope</code></td>
+<td style="text-align: left;"><code>string</code></td>
+<td style="text-align: left;"><code>tty_only</code> | <code>login_or_tty</code>（默认）| <code>all</code></td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;">VFS 防护作用域（见下说明）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>exempt_comms</code></td>
+<td style="text-align: left;"><code>[]string</code></td>
+<td style="text-align: left;">默认含 <code>passwd</code>、<code>visudo</code> 等 10 项</td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;">VFS 防护豁免进程名列表（匹配内核 <code>task-&gt;comm</code>，超过 15 字节自动截断）</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong><code>lsm.scope</code> 作用域选择建议</strong>：</p>
+<ul>
+<li><code>tty_only</code>：仅拦截关联交互终端（TTY）的进程，风险最低，但无法防 <code>cron</code>/Webshell/无 TTY 后台脚本。</li>
+<li><code>login_or_tty</code>（<strong>推荐默认</strong>）：拦截交互终端或拥有有效 <code>loginuid</code> 的登录会话衍生进程，同时放行无 <code>loginuid</code> 的系统守护进程（如 <code>systemd</code>、<code>logrotate</code>），兼顾安全与稳定性。</li>
+<li><code>all</code>：全主机所有进程无差别拦截（最严格，开启前务必核对 <code>exempt_comms</code> 避免误拦正常系统服务）。</li>
+</ul>
+<h3 id="sec-7-3" class="doc-heading level-3">7.3 <code>command_rules</code> 高危命令规则规范</h3>
+<p>用于匹配 <code>execve</code> / <code>execveat</code> 调用，编译后写入内核 <code>cmd_rules_map</code> 与 <code>target_rules_map</code>。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">字段</th>
+<th style="text-align: left;">类型</th>
+<th style="text-align: center;">必填</th>
+<th style="text-align: left;">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>id</code></td>
+<td style="text-align: left;"><code>string</code></td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;">规则唯一编号（如 <code>RULE-RM-001</code>，最大有效长度 <code>23</code> 字节）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>name</code></td>
+<td style="text-align: left;"><code>string</code></td>
+<td style="text-align: center;">建议</td>
+<td style="text-align: left;">规则中文说明（用于 Web 后台展示与审计研判）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>enabled</code></td>
+<td style="text-align: left;"><code>bool</code></td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;">是否启用该规则</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>binary</code></td>
+<td style="text-align: left;"><code>string</code></td>
+<td style="text-align: center;">二选一</td>
+<td style="text-align: left;">单个目标命令 basename（如 <code>"rm"</code>），末尾带 <code>*</code> 自动转为前缀匹配（如 <code>"mkfs.*"</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>binaries</code></td>
+<td style="text-align: left;"><code>[]string</code></td>
+<td style="text-align: center;">二选一</td>
+<td style="text-align: left;">多个目标命令列表（如 <code>["chmod", "chown"]</code>、<code>["mkfs", "mkfs.*", "wipefs"]</code>），可与 <code>binary</code> 同用并自动去重</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>binary_match</code></td>
+<td style="text-align: left;"><code>string</code></td>
+<td style="text-align: center;">否</td>
+<td style="text-align: left;">命令名匹配方式：<code>exact</code>（默认）或 <code>prefix</code>；若名称以 <code>*</code> 结尾则自动按 <code>prefix</code> 处理</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>require_recursive_flag</code></td>
+<td style="text-align: left;"><code>bool</code></td>
+<td style="text-align: center;">否</td>
+<td style="text-align: left;">要求命令行携带递归选项（<code>-r</code> / <code>-R</code> / <code>--recursive</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>require_force_flag</code></td>
+<td style="text-align: left;"><code>bool</code></td>
+<td style="text-align: center;">否</td>
+<td style="text-align: left;">要求命令行携带强制选项（<code>-f</code> / <code>--force</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>require_flush_flag</code></td>
+<td style="text-align: left;"><code>bool</code></td>
+<td style="text-align: center;">否</td>
+<td style="text-align: left;">要求命令行携带清空选项（<code>-F</code> / <code>--flush</code> 或子命令 <code>flush</code>，适用于 <code>iptables</code>/<code>nft</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>match_dd_of</code></td>
+<td style="text-align: left;"><code>bool</code></td>
+<td style="text-align: center;">否</td>
+<td style="text-align: left;">专为 <code>dd</code> 设计：仅从参数中提取 <code>of=&lt;path&gt;</code> 作为目标路径进行匹配</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>action</code></td>
+<td style="text-align: left;"><code>string</code></td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;"><code>KILL</code>（同义词 <code>BLOCK</code>/<code>DENY</code>/<code>EPERM</code>：LSM 下返回 <code>-EPERM</code>，降级下发 <code>SIGKILL</code>）；<code>ALERT</code>（同义词 <code>AUDIT</code>/<code>WARN</code>：仅记录告警不阻断）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>severity</code></td>
+<td style="text-align: left;"><code>string</code></td>
+<td style="text-align: center;">否</td>
+<td style="text-align: left;"><code>CRITICAL</code> | <code>HIGH</code>（默认）| <code>MEDIUM</code> | <code>LOW</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>targets</code></td>
+<td style="text-align: left;"><code>[]Target</code></td>
+<td style="text-align: center;">否</td>
+<td style="text-align: left;">受保护路径列表；<strong>留空则表示匹配任意目标</strong>（命中命令与必需标志即触发，如 <code>reboot</code>/<code>iptables -F</code>）</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong><code>targets[].match_mode</code> 三种路径匹配模式对比</strong>：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;"><code>match_mode</code></th>
+<th style="text-align: left;">匹配语义</th>
+<th style="text-align: left;">示例规则 <code>path</code></th>
+<th style="text-align: left;">会命中</th>
+<th style="text-align: left;">不会误杀</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>exact</code></td>
+<td style="text-align: left;">精确匹配规范化路径及其 <code>/*</code> 展开</td>
+<td style="text-align: left;"><code>"/"</code>、<code>"/etc/shadow"</code></td>
+<td style="text-align: left;"><code>/</code>、<code>/*</code>、<code>/etc/shadow</code></td>
+<td style="text-align: left;"><code>/tmp</code>、<code>/etc/shadow-</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>prefix</code>（默认）</td>
+<td style="text-align: left;">路径边界前缀匹配（自动防同前缀误杀）</td>
+<td style="text-align: left;"><code>"/data"</code></td>
+<td style="text-align: left;"><code>/data</code>、<code>/data/app</code>、<code>/data/db/1</code></td>
+<td style="text-align: left;"><code>/database</code>、<code>/data_bak</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>raw_prefix</code></td>
+<td style="text-align: left;">纯字符串前缀匹配（专用于块设备名族）</td>
+<td style="text-align: left;"><code>"/dev/sd"</code></td>
+<td style="text-align: left;"><code>/dev/sda</code>、<code>/dev/sda1</code>、<code>/dev/sdb</code></td>
+<td style="text-align: left;"><code>/dev/null</code>、<code>/dev/vd0</code></td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>注意：当 <code>path: "/"</code> 且未显式指定 <code>match_mode</code> 时，编译器会自动将其收敛为 <code>exact</code>，防止误拦截所有绝对路径。</p>
+</blockquote>
+<h3 id="sec-7-4" class="doc-heading level-3">7.4 <code>vfs_rules</code> BPF LSM VFS 对象级防护规则规范</h3>
+<p>仅在 BPF LSM 激活且 <code>lsm.vfs_protection: true</code> 时生效。直接基于内核 VFS 对象路径裁决，<strong>不依赖命令行名称</strong>，可彻底阻断 Python/Perl/C/Go 脚本、Shell 重定向（<code>&gt; /etc/shadow</code>）、改名后的 <code>rm</code> 等绕过手段。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">字段</th>
+<th style="text-align: left;">类型</th>
+<th style="text-align: center;">必填</th>
+<th style="text-align: left;">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>id</code></td>
+<td style="text-align: left;"><code>string</code></td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;">规则唯一编号（如 <code>LSM-AUTH-001</code>，最大 <code>23</code> 字节）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>name</code></td>
+<td style="text-align: left;"><code>string</code></td>
+<td style="text-align: center;">建议</td>
+<td style="text-align: left;">规则说明</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>enabled</code></td>
+<td style="text-align: left;"><code>bool</code></td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;">是否启用</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ops</code></td>
+<td style="text-align: left;"><code>[]string</code></td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;">拦截操作类型列表，支持：<code>write</code>（同义 <code>open</code>/<code>open_write</code>）、<code>unlink</code>（同义 <code>rmdir</code>/<code>delete</code>/<code>rm</code>）、<code>rename</code>（同义 <code>move</code>/<code>mv</code>）、<code>all</code> / <code>*</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>action</code></td>
+<td style="text-align: left;"><code>string</code></td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;"><code>KILL</code>（同步返回 <code>-EPERM</code>）或 <code>ALERT</code>（仅告警审计）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>severity</code></td>
+<td style="text-align: left;"><code>string</code></td>
+<td style="text-align: center;">否</td>
+<td style="text-align: left;"><code>CRITICAL</code> | <code>HIGH</code>（默认）| <code>MEDIUM</code> | <code>LOW</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>targets</code></td>
+<td style="text-align: left;"><code>[]Target</code></td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;">受保护对象路径列表（支持 <code>exact</code> / <code>prefix</code> / <code>raw_prefix</code>）</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong><code>ops</code> 与内核 LSM Hook 映射</strong>：</p>
+<ul>
+<li><code>write</code> → <code>lsm/file_open</code>（检测写/追加/截断标志位，原生 <code>bpf_d_path</code> 解析绝对路径）</li>
+<li><code>unlink</code> → <code>lsm/path_unlink</code> + <code>lsm/path_rmdir</code>（自动回退 <code>lsm/inode_unlink</code> + <code>lsm/inode_rmdir</code>）</li>
+<li><code>rename</code> → <code>lsm/inode_rename</code>（同时校验源路径与目标路径，防止移走保护对象或用临时文件覆写保护对象）</li>
+</ul>
+<h3 id="sec-7-5" class="doc-heading level-3">7.5 <code>alerting</code> 告警与录像联动配置</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">字段</th>
+<th style="text-align: left;">类型</th>
+<th style="text-align: left;">默认值</th>
+<th style="text-align: center;">支持热更新</th>
+<th style="text-align: left;">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>inject_tty_banner</code></td>
+<td style="text-align: left;"><code>bool</code></td>
+<td style="text-align: left;"><code>true</code></td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;">触发阻断或告警时，在对应会话的 <code>.cast.gz</code> 录像中插入醒目横幅</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>log_non_tty_blocks</code></td>
+<td style="text-align: left;"><code>bool</code></td>
+<td style="text-align: left;"><code>true</code></td>
+<td style="text-align: center;">是</td>
+<td style="text-align: left;">非交互进程（如定时任务、后台脚本）触发拦截时是否记录日志（非 TTY 始终不创建录像文件）</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="sec-7-6" class="doc-heading level-3">7.6 内置默认规则一览</h3>
+<p>默认 <code class="file-ref">rules.yaml</code> 开箱内置 9 条命令规则与 3 条 VFS 对象防护规则：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">规则 ID</th>
+<th style="text-align: left;">类型</th>
+<th style="text-align: left;">目标命令 / VFS 操作</th>
+<th style="text-align: left;">保护目标</th>
+<th style="text-align: left;">动作</th>
+<th style="text-align: left;">级别</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>RULE-RM-001</code></td>
+<td style="text-align: left;">命令</td>
+<td style="text-align: left;"><code>rm</code>（需 <code>-r</code>）</td>
+<td style="text-align: left;"><code>/</code> (<code>exact</code>)</td>
+<td style="text-align: left;"><code>KILL</code></td>
+<td style="text-align: left;"><code>CRITICAL</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RULE-RM-002</code></td>
+<td style="text-align: left;">命令</td>
+<td style="text-align: left;"><code>rm</code>（需 <code>-r</code>）</td>
+<td style="text-align: left;"><code>/data</code>, <code>/etc</code>, <code>/boot</code>, <code>/usr</code>, <code>/var</code>, <code>/bin</code>, <code>/sbin</code>, <code>/lib</code>, <code>/lib64</code> (<code>prefix</code>)</td>
+<td style="text-align: left;"><code>KILL</code></td>
+<td style="text-align: left;"><code>HIGH</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RULE-RM-003</code></td>
+<td style="text-align: left;">命令</td>
+<td style="text-align: left;"><code>rm</code></td>
+<td style="text-align: left;"><code>/etc/passwd</code>, <code>/etc/shadow</code>, <code>/etc/sudoers</code>, <code>/etc/fstab</code> (<code>exact</code>)</td>
+<td style="text-align: left;"><code>KILL</code></td>
+<td style="text-align: left;"><code>CRITICAL</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RULE-DISK-001</code></td>
+<td style="text-align: left;">命令</td>
+<td style="text-align: left;"><code>mkfs</code>, <code>mkfs.*</code>, <code>mke2fs</code>, <code>wipefs</code></td>
+<td style="text-align: left;"><code>/dev</code> (<code>prefix</code>)</td>
+<td style="text-align: left;"><code>KILL</code></td>
+<td style="text-align: left;"><code>CRITICAL</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RULE-DD-001</code></td>
+<td style="text-align: left;">命令</td>
+<td style="text-align: left;"><code>dd</code>（<code>of=</code> 参数）</td>
+<td style="text-align: left;"><code>/dev/sd*</code>, <code>/dev/vd*</code>, <code>/dev/nvme*</code>, <code>/dev/xvd*</code>, <code>/dev/hd*</code>, <code>/dev/md*</code>, <code>/dev/mapper</code></td>
+<td style="text-align: left;"><code>KILL</code></td>
+<td style="text-align: left;"><code>CRITICAL</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RULE-SHRED-001</code></td>
+<td style="text-align: left;">命令</td>
+<td style="text-align: left;"><code>shred</code></td>
+<td style="text-align: left;"><code>/dev/sd*</code>, <code>/dev/vd*</code>, <code>/dev/nvme*</code>, <code>/etc/shadow</code>, <code>/etc/passwd</code></td>
+<td style="text-align: left;"><code>KILL</code></td>
+<td style="text-align: left;"><code>CRITICAL</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RULE-PERM-001</code></td>
+<td style="text-align: left;">命令</td>
+<td style="text-align: left;"><code>chmod</code>, <code>chown</code>（需 <code>-R</code>）</td>
+<td style="text-align: left;"><code>/</code>, <code>/etc</code>, <code>/usr</code>, <code>/bin</code>, <code>/sbin</code>, <code>/boot</code>, <code>/lib</code>, <code>/lib64</code></td>
+<td style="text-align: left;"><code>KILL</code></td>
+<td style="text-align: left;"><code>HIGH</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RULE-POWER-001</code></td>
+<td style="text-align: left;">命令</td>
+<td style="text-align: left;"><code>shutdown</code>, <code>reboot</code>, <code>poweroff</code>, <code>halt</code></td>
+<td style="text-align: left;">任意目标</td>
+<td style="text-align: left;"><code>ALERT</code></td>
+<td style="text-align: left;"><code>HIGH</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RULE-FW-001</code></td>
+<td style="text-align: left;">命令</td>
+<td style="text-align: left;"><code>iptables</code>, <code>ip6tables</code>, <code>nft</code>（需 <code>-F</code>/<code>flush</code>）</td>
+<td style="text-align: left;">任意目标</td>
+<td style="text-align: left;"><code>ALERT</code></td>
+<td style="text-align: left;"><code>MEDIUM</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>LSM-DEV-001</code></td>
+<td style="text-align: left;">VFS</td>
+<td style="text-align: left;"><code>write</code>, <code>unlink</code>, <code>rename</code></td>
+<td style="text-align: left;"><code>/dev/sd*</code>, <code>/dev/vd*</code>, <code>/dev/nvme*</code>, <code>/dev/xvd*</code>, <code>/dev/hd*</code>, <code>/dev/md*</code>, <code>/dev/mapper</code></td>
+<td style="text-align: left;"><code>KILL</code></td>
+<td style="text-align: left;"><code>CRITICAL</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>LSM-AUTH-001</code></td>
+<td style="text-align: left;">VFS</td>
+<td style="text-align: left;"><code>write</code>, <code>unlink</code>, <code>rename</code></td>
+<td style="text-align: left;"><code>/etc/shadow</code>, <code>/etc/passwd</code>, <code>/etc/sudoers</code>, <code>/etc/fstab</code></td>
+<td style="text-align: left;"><code>KILL</code></td>
+<td style="text-align: left;"><code>CRITICAL</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>LSM-ROOT-001</code></td>
+<td style="text-align: left;">VFS</td>
+<td style="text-align: left;"><code>unlink</code>, <code>rename</code></td>
+<td style="text-align: left;"><code>/data</code>, <code>/etc</code>, <code>/boot</code>, <code>/usr</code>, <code>/var</code>, <code>/bin</code>, <code>/sbin</code>, <code>/lib</code>, <code>/lib64</code> (<code>exact</code>)</td>
+<td style="text-align: left;"><code>KILL</code></td>
+<td style="text-align: left;"><code>CRITICAL</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="sec-7-7" class="doc-heading level-3">7.7 自定义规则扩展示例</h3>
+<pre><code class="language-yaml">command_rules:
+  # 示例 1：审计清空定时任务（crontab -r）
+  - id: &quot;RULE-CRON-001&quot;
+    name: &quot;审计删除当前用户定时任务&quot;
+    enabled: true
+    binary: &quot;crontab&quot;
+    require_recursive_flag: true   # 复用 -r 标志检测
+    action: &quot;ALERT&quot;
+    severity: &quot;MEDIUM&quot;
+
+vfs_rules:
+  # 示例 2：锁定核心业务生产数据目录，禁止任何脚本或命令删除/移动
+  - id: &quot;LSM-BIZ-001&quot;
+    name: &quot;锁定生产核心数据目录树&quot;
+    enabled: true
+    ops: [&quot;unlink&quot;, &quot;rename&quot;]
+    action: &quot;KILL&quot;
+    severity: &quot;HIGH&quot;
+    targets:
+      - path: &quot;/data/prod/mysql&quot;
+        match_mode: &quot;prefix&quot;
+</code></pre>
+<h3 id="sec-7-8" class="doc-heading level-3">7.8 内核态规则容量与边界限制</h3>
+<p>受 eBPF 校验器与定长 Map 结构约束（定义于 <code class="file-ref">bpf/tty_rec.h</code>），编写规则时需注意以下上限（超出部分会输出 <code>[WARN]</code> 日志并跳过/截断）：</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">常量</th>
+<th style="text-align: center;">上限值</th>
+<th style="text-align: left;">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>MAX_CMD_RULES</code></td>
+<td style="text-align: center;"><code>32</code></td>
+<td style="text-align: left;">编译展开后的内核命令规则槽总数（多 <code>binaries</code> 会分别占用槽位）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MAX_TARGET_RULES</code></td>
+<td style="text-align: center;"><code>64</code></td>
+<td style="text-align: left;">每套缓冲槽内目标路径规则总数</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MAX_TARGETS_PER_RULE</code></td>
+<td style="text-align: center;"><code>16</code></td>
+<td style="text-align: left;">单条内核命令规则关联目标上限（超过 16 个目标时 Go 编译器自动拆分）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MAX_VFS_RULES</code></td>
+<td style="text-align: center;"><code>32</code></td>
+<td style="text-align: left;">编译展开后的内核 VFS 规则总数（每个 <code>target</code> 占 1 条）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MAX_EXEMPT_COMMS</code></td>
+<td style="text-align: center;"><code>16</code></td>
+<td style="text-align: left;">VFS 豁免进程名总数；单个进程名最长 <code>15</code> 字节（<code>TASK_COMM_LEN - 1</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MAX_ARG_LEN</code></td>
+<td style="text-align: center;"><code>64</code></td>
+<td style="text-align: left;">单条目标路径最大长度（<code>&lt; 64</code> 字节）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MAX_BIN_LEN</code></td>
+<td style="text-align: center;"><code>32</code></td>
+<td style="text-align: left;">单个命令名最大长度（<code>&lt; 32</code> 字节）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MAX_RULE_ID_LEN</code></td>
+<td style="text-align: center;"><code>24</code></td>
+<td style="text-align: left;">规则 ID 最大长度（<code>&lt; 24</code> 字节）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MAX_ARGS_CHECK</code></td>
+<td style="text-align: center;"><code>16</code></td>
+<td style="text-align: left;"><code>execve/execveat</code> 检查前 <code>15</code> 个参数（<code>argv[1..15]</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MAX_CWD_DEPTH</code></td>
+<td style="text-align: center;"><code>10</code></td>
+<td style="text-align: left;">内核态向上拼接 CWD 的 <code>dentry</code> 最大深度</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MAX_JOINED_PATH</code></td>
+<td style="text-align: center;"><code>128</code></td>
+<td style="text-align: left;">拼接后的可执行文件路径 / CWD / VFS 路径最大解析长度</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="sec-7-9" class="doc-heading level-3">7.9 规则热更新的 3 种方式</h3>
+<ol>
+<li><strong>Web 后台统一下发（推荐多机集群）</strong>：管理员在「策略规则中心」保存 → Server 自动写入 <code>rules.yaml</code> 并生成新 <code>policy_versions</code> 版本 → 所有在线 Agent 在下一次心跳（默认 ≤ 15s）自动拉取、原子切换 BPF Map 并回传 <code>ack</code>。</li>
+<li><strong>本机 <code>systemd</code> 热重载</strong>：修改 <code>/etc/op-audit/rules.yaml</code> 后执行 <code>sudo systemctl reload op-audit-agent</code>（向 Agent 发送 <code>SIGHUP</code>）。</li>
+<li><strong>单机手动信号热重载</strong>：<code>sudo kill -HUP $(pidof op-audit)</code>。</li>
+</ol>
+</section>
+<section class="chapter">
+<h2 id="sec-8" class="doc-heading level-2">8. 日常使用与运维手册</h2>
+<h3 id="sec-8-1" class="doc-heading level-3">8.1 上线初始化安全检查清单</h3>
+<ol>
+<li><strong>修改默认口令</strong>：首次登录 Web 后台后立即修改 <code>admin</code> 和 <code>viewer</code> 密码。</li>
+<li><strong>核验 BPF LSM 状态</strong>：在「主机节点管理」确认重点主机已显示 <code>BPF LSM (Exec + VFS)</code> 绿色徽章；若显示降级，按第 4.1 节排查 GRUB 内核启动参数。</li>
+<li><strong>保护密钥文件权限</strong>：确认被管主机 <code>/etc/op-audit/agent.conf</code> 为 <code>0600 root:root</code>；批量接入完成后可按需在后台「轮换注册密钥」（已注册节点的 <code>agent_token</code> 不受影响）。</li>
+<li><strong>演练豁免列表</strong>：开启 <code>lsm.scope: all</code> 前，先在测试机验证定时备份、配置管理工具（Ansible/Salt）是否需加入 <code>exempt_comms</code>。</li>
+</ol>
+<h3 id="sec-8-2" class="doc-heading level-3">8.2 常用运维命令速查</h3>
+<pre><code class="language-bash"># 查看服务状态与实时日志
+sudo systemctl status op-audit-server op-audit-agent
+sudo journalctl -u op-audit-server -n 100 -f
+sudo journalctl -u op-audit-agent -n 100 -f
+
+# 热重载 Agent 本地策略（零重启、不中断现有终端会话录像）
+sudo systemctl reload op-audit-agent
+
+# 检查 Agent 断网缓冲队列积压情况
+ls -la /var/lib/op-audit/agent/spool/{events,sessions,uploads}
+
+# 中心数据安全备份（SQLite WAL 热备建议使用 sqlite3 .backup）
+sqlite3 /var/lib/op-audit/server/audit.db &quot;.backup '/backup/audit-$(date +%F).db'&quot;
+tar -czf /backup/records-$(date +%F).tar.gz -C /var/lib/op-audit/server records
+
+# 平滑升级二进制（避免覆盖正在运行的文件）
+sudo install -m 0755 ./op-audit /usr/local/bin/op-audit.new
+sudo mv /usr/local/bin/op-audit.new /usr/local/bin/op-audit
+sudo systemctl restart op-audit-server   # 或 op-audit-agent
+</code></pre>
+<h3 id="sec-8-3" class="doc-heading level-3">8.3 安全事件处置流程</h3>
+<ol>
+<li>在「安全审计事件」筛选 <code>状态 = 待处置 (open)</code> 且 <code>级别 = CRITICAL / HIGH</code> 的事件。</li>
+<li>点击事件行的「回放」直接定位到对应 <code>.cast.gz</code> 录像的 <code>rel_sec</code> 时间戳，还原上下文操作过程。</li>
+<li>管理员将事件流转标记为 <code>acknowledged</code>（已确认）、<code>resolved</code>（已解决）或 <code>false_positive</code>（误报）并填写处置备注；需要离线留档时点击「导出 CSV」。</li>
+</ol>
+</section>
+<section class="chapter">
+<h2 id="sec-9" class="doc-heading level-2">9. REST API、Agent 协议与数据模型速查</h2>
+<h3 id="sec-9-1" class="doc-heading level-3">9.1 Web 后台 REST API（<code>/api/v1</code>）</h3>
+<p><strong>认证方式</strong>：登录获取 JWT（有效期 24 小时，每次请求均实时查库核验账号启用状态与最新角色），请求头携带 <code>Authorization: Bearer &lt;jwt&gt;</code>。</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">权限级别</th>
+<th style="text-align: left;">方法与路径</th>
+<th style="text-align: left;">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">公开</td>
+<td style="text-align: left;"><code>GET /api/v1/health</code></td>
+<td style="text-align: left;">健康检查与基础状态</td>
+</tr>
+<tr>
+<td style="text-align: left;">公开</td>
+<td style="text-align: left;"><code>POST /api/v1/auth/login</code></td>
+<td style="text-align: left;">登录换取 JWT</td>
+</tr>
+<tr>
+<td style="text-align: left;">登录用户（<code>admin</code>/<code>viewer</code>）</td>
+<td style="text-align: left;"><code>GET /api/v1/auth/me</code>、<code>POST /api/v1/auth/password</code>、<code>POST /api/v1/auth/logout</code></td>
+<td style="text-align: left;">当前用户信息、改密、登出审计</td>
+</tr>
+<tr>
+<td style="text-align: left;">登录用户</td>
+<td style="text-align: left;"><code>GET /api/v1/dashboard/stats</code></td>
+<td style="text-align: left;">态势大屏聚合统计（支持 <code>?agent_id=</code>）</td>
+</tr>
+<tr>
+<td style="text-align: left;">登录用户</td>
+<td style="text-align: left;"><code>GET /api/v1/agents</code>、<code>GET /api/v1/policies/versions</code></td>
+<td style="text-align: left;">主机节点列表与全局策略版本历史</td>
+</tr>
+<tr>
+<td style="text-align: left;">登录用户</td>
+<td style="text-align: left;"><code>GET /api/v1/sessions</code>、<code>GET /api/v1/sessions/:id</code></td>
+<td style="text-align: left;">会话检索与详情</td>
+</tr>
+<tr>
+<td style="text-align: left;">登录用户</td>
+<td style="text-align: left;"><code>GET /api/v1/sessions/:id/cast</code>、<code>GET /api/v1/sessions/:id/transcript</code></td>
+<td style="text-align: left;">下载/流式播放 <code>.cast</code> 录像、提取录像纯文本与关键词检索</td>
+</tr>
+<tr>
+<td style="text-align: left;">登录用户</td>
+<td style="text-align: left;"><code>GET /api/v1/events</code>、<code>GET /api/v1/events/export</code></td>
+<td style="text-align: left;">审计事件多维检索与 CSV 导出</td>
+</tr>
+<tr>
+<td style="text-align: left;">登录用户</td>
+<td style="text-align: left;"><code>GET /api/v1/rules</code>、<code>GET /api/v1/oplogs</code></td>
+<td style="text-align: left;">获取当前策略配置、查看后台操作审计日志</td>
+</tr>
+<tr>
+<td style="text-align: left;">仅 <code>admin</code></td>
+<td style="text-align: left;"><code>PUT /api/v1/events/:id/status</code></td>
+<td style="text-align: left;">处置事件状态与备注</td>
+</tr>
+<tr>
+<td style="text-align: left;">仅 <code>admin</code></td>
+<td style="text-align: left;"><code>DELETE /api/v1/sessions/:id</code>、<code>POST /api/v1/sessions/resync</code></td>
+<td style="text-align: left;">删除录像会话、重扫本地磁盘索引</td>
+</tr>
+<tr>
+<td style="text-align: left;">仅 <code>admin</code></td>
+<td style="text-align: left;"><code>PUT /api/v1/rules</code>、<code>POST /api/v1/rules/reload</code></td>
+<td style="text-align: left;">保存策略并生成新版本下发全网、触发重载</td>
+</tr>
+<tr>
+<td style="text-align: left;">仅 <code>admin</code></td>
+<td style="text-align: left;"><code>GET /api/v1/agents/enroll</code>、<code>POST /api/v1/agents/enroll/rotate</code></td>
+<td style="text-align: left;">获取与轮换集群注册密钥</td>
+</tr>
+<tr>
+<td style="text-align: left;">仅 <code>admin</code></td>
+<td style="text-align: left;"><code>PUT /api/v1/agents/:id</code>、<code>DELETE /api/v1/agents/:id</code></td>
+<td style="text-align: left;">修改主机分组/启用禁用、删除主机记录</td>
+</tr>
+<tr>
+<td style="text-align: left;">仅 <code>admin</code></td>
+<td style="text-align: left;"><code>GET/POST /api/v1/users</code>、<code>PUT/DELETE /api/v1/users/:id</code></td>
+<td style="text-align: left;">分级账号管理</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="sec-9-2" class="doc-heading level-3">9.2 Agent 出向通讯协议（<code>/api/v1/agent/*</code>）</h3>
+<ul>
+<li>注册接口鉴权：<code>X-Enroll-Token: &lt;enroll_token&gt;</code>（或 <code>Authorization: Bearer &lt;enroll_token&gt;</code>）。</li>
+<li>业务接口鉴权：<code>X-Agent-ID: &lt;agent_id&gt;</code> + <code>Authorization: Bearer &lt;agent_token&gt;</code>。</li>
+</ul>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">方法与路径</th>
+<th style="text-align: left;">说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>POST /api/v1/agent/register</code></td>
+<td style="text-align: left;">节点注册（上报 OS/内核/LSM/Hooks），下发每机独立 <code>agent_token</code> 与当前策略版本</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>POST /api/v1/agent/heartbeat</code></td>
+<td style="text-align: left;">定时心跳（上报活跃会话数、Spool 积压、当前规则版本），返回中心最新 <code>latest_rules_version</code></td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>POST /api/v1/agent/events/batch</code></td>
+<td style="text-align: left;">批量上报安全事件（单批 ≤ 500 条，<code>event_uid</code> 幂等去重）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>POST /api/v1/agent/sessions/upsert</code></td>
+<td style="text-align: left;">上报/更新会话元数据（<code>session_uid</code> 幂等 Upsert）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>PUT /api/v1/agent/sessions/:uid/upload</code></td>
+<td style="text-align: left;">流式上传归档 <code>.cast.gz</code>（支持 <code>X-Content-SHA256</code> 完整性校验，单文件 ≤ 100 MB）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GET /api/v1/agent/rules</code></td>
+<td style="text-align: left;">拉取中心最新策略 YAML 与版本号</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>POST /api/v1/agent/rules/ack</code></td>
+<td style="text-align: left;">回传策略热更新生效结果（成功版本号或失败原因）</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="sec-9-3" class="doc-heading level-3">9.3 SQLite 核心数据表（<code>audit.db</code>）</h3>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th style="text-align: left;">表名</th>
+<th style="text-align: left;">核心用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>users</code></td>
+<td style="text-align: left;">分级管理账号（<code>admin</code> / <code>viewer</code>）、bcrypt 哈希、启用状态与最近登录 IP</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>agents</code></td>
+<td style="text-align: left;">接入主机资产、分组、内核/LSM 能力、Hooks、<code>token_hash</code>、规则版本、心跳与在线状态</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>policy_versions</code></td>
+<td style="text-align: left;">中心策略版本历史（递增 <code>version</code>、<code>raw_yaml</code>、<code>sha256</code>、发布人）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>tty_sessions</code></td>
+<td style="text-align: left;">多机汇总终端会话元数据（<code>session_uid</code> 唯一键、录像归档路径、统计计数）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>audit_events</code></td>
+<td style="text-align: left;">多机汇总阻断/告警/截断事件（<code>event_uid</code> 唯一去重键、关联会话与处置流转）</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>operation_logs</code></td>
+<td style="text-align: left;">Web 管理后台操作审计日志</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>system_settings</code></td>
+<td style="text-align: left;">系统持久化内部键（自动生成的 <code>jwt_secret</code>、<code>enroll_token</code>）</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section class="chapter">
+<h2 id="sec-10" class="doc-heading level-2">10. 功能验证与常见问题排查（FAQ）</h2>
+<h3 id="sec-10-1" class="doc-heading level-3">10.1 安全无破坏性验证用例</h3>
+<p>在已启动 Agent（且 BPF LSM 激活）的测试终端中执行以下验证命令（均会在内核执行前被同步拦截并提示 <code>Permission denied</code>，不会破坏文件）：</p>
+<pre><code class="language-bash"># 1. 验证参数重排阻断 (RULE-RM-002 -&gt; lsm:bprm_check(EPERM))
+rm /data -rf
+
+# 2. 验证相对路径/路径穿越归一化阻断 (RULE-RM-002 -&gt; lsm:bprm_check(EPERM))
+rm -rf /tmp/../data
+
+# 3. 验证 dd of= 块设备阻断 (RULE-DD-001 -&gt; lsm:bprm_check(EPERM))
+dd if=/dev/zero of=/dev/sda bs=1 count=1
+
+# 4. 验证 VFS 对象级防脚本绕过 (LSM-AUTH-001 -&gt; lsm:file_open(EPERM))
+sudo python3 -c 'open(&quot;/etc/shadow&quot;, &quot;a&quot;)'
+</code></pre>
+<p>预期现象：
+- 终端立即返回 <code>Permission denied</code>（或 Python 抛出 <code>PermissionError: [Errno 13] Permission denied</code>）。
+- 1 秒内在 Web 后台「安全审计事件」中出现对应的 <code>BLOCKED</code> 记录，标注触发来源（如 <code>lsm:bprm_check(EPERM)</code> / <code>lsm:file_open(EPERM)</code>）。
+- 会话空闲归档后，在「终端会话与录像」可播放刚才的全过程，且画面中可见自动注入的拦截横幅。</p>
+<h3 id="sec-10-2" class="doc-heading level-3">10.2 常见问题排查（FAQ）</h3>
+<p><strong>Q1：Agent 启动日志提示 <code>BPF LSM unavailable ... falling back to Tracepoint(SIGKILL) mode</code>？</strong>
+- 原因：宿主机 <code>/sys/kernel/security/lsm</code> 未包含 <code>bpf</code>。
+- 处理：检查内核配置 <code>grep CONFIG_BPF_LSM /boot/config-$(uname -r)</code> 确认是否为 <code>y</code>，并按 <a href="#sec-4-1" class="internal-ref">第 4.1 节</a> 在 GRUB 启动参数追加 <code>bpf</code> 后重启；若老内核无法开启，可保持 <code>lsm_mode = "auto"</code> 继续以 Tracepoint + <code>SIGKILL</code> 模式运行。</p>
+<p><strong>Q2：Web 后台保存策略时报 <code>permission denied</code> 无法写入 <code>/etc/op-audit/rules.yaml</code>？</strong>
+- 原因：Server 以非 root 用户 <code>op-audit</code> 运行，目录或文件属组权限不足。
+- 处理：执行以下命令修复，并确认 <code>op-audit-server.service</code> 中包含 <code>ReadWritePaths=/var/lib/op-audit/server /etc/op-audit</code>：
+  <code>bash
+  sudo chown root:op-audit /etc/op-audit /etc/op-audit/rules.yaml
+  sudo chmod 0770 /etc/op-audit
+  sudo chmod 0660 /etc/op-audit/rules.yaml</code></p>
+<p><strong>Q3：Agent 日志报 <code>401 invalid agent credentials</code> 或 <code>403 agent is disabled</code>？</strong>
+- 原因：该节点在中心后台被管理员禁用，或中心重建了数据库导致旧 <code>agent_token</code> 失效。
+- 处理：若被禁用请在后台「主机节点管理」重新启用；若重建了中心库，在 Agent 节点删除缓存凭证后重启即可用 <code>enroll_token</code> 重新注册：
+  <code>bash
+  sudo rm -f /var/lib/op-audit/agent/spool/agent_cred.json
+  sudo systemctl restart op-audit-agent</code></p>
+<p><strong>Q4：修改了 <code>server.conf</code> 中的 <code>admin_pass</code>，重启 Server 后登录密码为什么没变？</strong>
+- 原因：<code>admin_pass</code> / <code>viewer_pass</code> 仅在首次空库（<code>users</code> 表为空）初始化时生效，防止日常重启意外覆盖已修改的生产密码。
+- 处理：请在 Web 后台右上角（修改个人密码）或「分级账号管理」中重置密码。</p>
+<p><strong>Q5：网络中断期间的审计事件和终端录像会丢失吗？</strong>
+- 不会。Agent 侧本地采集与内核阻断完全独立于中心 Server；断网期间事件、会话元数据与 <code>.cast.gz</code> 上传任务会自动持久化到 <code>spool_dir</code>，网络恢复后按序补传并由服务端依据 <code>event_uid</code>/<code>session_uid</code> 自动去重。</p>
+<p><strong>Q6：编译时报错 <code>bpf_helpers.h: No such file or directory</code> 或 <code>llvm-strip: executable file not found</code>？</strong>
+- 确认已安装当前内核对应的 <code>linux-headers-$(uname -r)</code>（或 <code>libbpf-dev</code>）及 <code>llvm</code>，并使用根目录的 <code>make all</code> 构建（<code>Makefile</code> 会自动探测并设置 <code>BPF2GO_CFLAGS</code> 与 <code>BPF2GO_STRIP</code>）。</p>
+</section>
+      </div>
+
+      <footer class="doc-footer">
+        <span>OpAudit 运维审计系统 (v3.0)</span>
+        <span>文档生成日期：2026-12-18</span>
+      </footer>
+    </article>
+  </main>
+</div>
+<script>
+(function () {
+  // 1. Add copy buttons to code blocks
+  document.querySelectorAll('.doc-body pre').forEach(function (pre) {
+    var wrap = document.createElement('div');
+    wrap.className = 'code-block-wrap';
+    pre.parentNode.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.textContent = '复制';
+    btn.addEventListener('click', function () {
+      var text = pre.innerText || pre.textContent || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          btn.textContent = '已复制';
+          setTimeout(function () { btn.textContent = '复制'; }, 1500);
+        });
+      }
+    });
+    wrap.appendChild(btn);
+  });
+
+  // 2. Sidebar search filter
+  var searchInput = document.getElementById('tocSearch');
+  var navItems = Array.prototype.slice.call(document.querySelectorAll('.nav-item'));
+  if (searchInput) {
+    searchInput.addEventListener('input', function () {
+      var q = searchInput.value.trim().toLowerCase();
+      navItems.forEach(function (li) {
+        var title = li.getAttribute('data-title') || '';
+        li.style.display = (!q || title.indexOf(q) !== -1) ? '' : 'none';
+      });
+    });
+  }
+
+  // 3. Mobile drawer toggle
+  var sidebar = document.getElementById('sidebar');
+  var toggleBtn = document.getElementById('mobileToggle');
+  if (toggleBtn && sidebar) {
+    toggleBtn.addEventListener('click', function () {
+      sidebar.classList.toggle('open');
+    });
+    sidebar.querySelectorAll('a').forEach(function (a) {
+      a.addEventListener('click', function () {
+        sidebar.classList.remove('open');
+      });
+    });
+  }
+
+  // 4. ScrollSpy active chapter highlight
+  var headings = Array.prototype.slice.call(document.querySelectorAll('.doc-heading'));
+  var linkById = {};
+  document.querySelectorAll('.nav-item a').forEach(function (a) {
+    linkById[a.getAttribute('data-target')] = a;
+  });
+  var activeId = null;
+  function updateActive() {
+    var scrollPos = window.scrollY + 80;
+    var current = headings[0] ? headings[0].id : null;
+    for (var i = 0; i < headings.length; i++) {
+      if (headings[i].offsetTop <= scrollPos) {
+        current = headings[i].id;
+      } else {
+        break;
+      }
+    }
+    if (current && current !== activeId) {
+      if (activeId && linkById[activeId]) {
+        linkById[activeId].classList.remove('active');
+      }
+      activeId = current;
+      if (linkById[activeId]) {
+        linkById[activeId].classList.add('active');
+        linkById[activeId].scrollIntoView({ block: 'nearest' });
+      }
+    }
+  }
+  window.addEventListener('scroll', updateActive, { passive: true });
+  updateActive();
+})();
+</script>
+</body>
+</html>

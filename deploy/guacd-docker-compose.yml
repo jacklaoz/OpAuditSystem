@@ -1,0 +1,20 @@
+# ==============================================================================
+# 可选组件：Apache Guacamole guacd (用于 Windows RDP 高兼容网页桌面与录屏，方案 A)
+# 启动方式：docker compose -f deploy/guacd-docker-compose.yml up -d
+# 说明：
+#   - 仅当需要使用 Windows RDP 网页桌面时才需启动此轻量容器（约 40MB 内存）
+#   - SSH / SFTP / MySQL / PostgreSQL / Redis / K8s / VNC / eBPF 均内置于单二进制，无需此容器
+#   - 启动后在 server.conf 配置 guacd_addr = "127.0.0.1:4822" 即可生效
+# ==============================================================================
+services:
+  guacd:
+    image: guacamole/guacd:1.5.5
+    container_name: op-audit-guacd
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:4822:4822"
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp

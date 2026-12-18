@@ -1,0 +1,44 @@
+#!/bin/sh
+#
+# FreeBSD rc.d 服务脚本：/usr/local/etc/rc.d/op_audit
+# 启用方式：
+#   chmod 0555 /usr/local/etc/rc.d/op_audit
+#   sysrc auditd_enable="YES"
+#   sysrc op_audit_enable="YES"
+#   kldload snp   # 可选：启用内核级 TTY 旁路录像（建议加入 /etc/rc.conf kld_list+=" snp"）
+#   service auditd start && service op_audit start
+#
+# PROVIDE: op_audit
+# REQUIRE: NETWORKING auditd
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name="op_audit"
+rcvar="op_audit_enable"
+
+load_rc_config $name
+
+: ${op_audit_enable:="NO"}
+: ${op_audit_bin:="/usr/local/bin/op-audit"}
+: ${op_audit_conf:="/usr/local/etc/op-audit/agent-bsd.conf"}
+: ${op_audit_pidfile:="/var/run/op_audit.pid"}
+: ${op_audit_log:="/var/log/op_audit.log"}
+
+pidfile="${op_audit_pidfile}"
+command="/usr/sbin/daemon"
+command_args="-f -r -P ${pidfile} -o ${op_audit_log} ${op_audit_bin} -c ${op_audit_conf}"
+
+extra_commands="reload"
+reload_cmd="op_audit_reload"
+
+op_audit_reload() {
+    if [ -r "${pidfile}" ]; then
+        pkill -HUP -F "${pidfile}" && echo "${name}: reloaded rules (SIGHUP)."
+    else
+        echo "${name} is not running."
+        return 1
+    fi
+}
+
+run_rc_command "$1"

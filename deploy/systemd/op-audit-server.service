@@ -1,0 +1,34 @@
+[Unit]
+Description=OpAudit Central Management Server
+Documentation=https://github.com/jacklaoz/OpAuditSystem
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=op-audit
+Group=op-audit
+WorkingDirectory=/var/lib/op-audit/server
+ExecStart=/usr/local/bin/op-audit -c /etc/op-audit/server.conf
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=15s
+LimitNOFILE=65536
+
+# 基础安全加固（中心后台无需 root 权限）
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+# /etc/op-audit 需可写以支持在 Web 后台在线保存 rules.yaml
+ReadWritePaths=/var/lib/op-audit/server /etc/op-audit
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=op-audit-server
+
+[Install]
+WantedBy=multi-user.target

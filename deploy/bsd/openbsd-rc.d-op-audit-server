@@ -1,0 +1,24 @@
+#!/bin/ksh
+#
+# OpenBSD rc.d 服务脚本：/etc/rc.d/op_audit_server
+# 原生在 OpenBSD 上运行中心管理后台 + SSH :2222 网关 + 原生内核 wg(4) & pf(4) 零信任控制器
+#
+# 启用方式：
+#   install -m 0555 openbsd-rc.d-op-audit-server /etc/rc.d/op_audit_server
+#   rcctl enable op_audit_server
+#   rcctl start op_audit_server
+#
+
+daemon="/usr/local/bin/op-audit"
+daemon_flags="-c /etc/op-audit/server-bsd.conf"
+
+. /etc/rc.d/rc.subr
+
+rc_bg=YES
+rc_reload=NO
+
+rc_pre() {
+    mkdir -p /var/db/op-audit/records
+}
+
+rc_cmd $1

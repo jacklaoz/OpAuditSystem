@@ -1,0 +1,18 @@
+#!/bin/ksh
+#
+# OpenBSD rc.d 服务脚本：/etc/rc.d/op_audit
+# 启用方式：
+#   install -m 0555 openbsd-rc.d-op-audit-agent /etc/rc.d/op_audit
+#   rcctl enable op_audit
+#   rcctl start op_audit
+#
+
+daemon="/usr/local/bin/op-audit"
+daemon_flags="-c /etc/op-audit/agent-bsd.conf"
+
+. /etc/rc.d/rc.subr
+
+rc_bg=YES
+rc_reload=YES
+
+rc_cmd $1

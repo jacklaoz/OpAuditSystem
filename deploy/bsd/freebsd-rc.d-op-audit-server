@@ -1,0 +1,42 @@
+#!/bin/sh
+#
+# FreeBSD rc.d 服务脚本：/usr/local/etc/rc.d/op_audit_server
+# 原生在 FreeBSD / FreeBSD Jail / TrueNAS 上运行中心管理后台 + SSH :2222 网关 + WireGuard(if_wg)/pf(4)
+#
+# 启用方式：
+#   install -m 0555 freebsd-rc.d-op-audit-server /usr/local/etc/rc.d/op_audit_server
+#   sysrc op_audit_server_enable="YES"
+#   service op_audit_server start
+#
+# PROVIDE: op_audit_server
+# REQUIRE: NETWORKING
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name="op_audit_server"
+rcvar="op_audit_server_enable"
+
+load_rc_config $name
+
+: ${op_audit_server_enable:="NO"}
+: ${op_audit_server_bin:="/usr/local/bin/op-audit"}
+: ${op_audit_server_conf:="/usr/local/etc/op-audit/server-bsd.conf"}
+: ${op_audit_server_user:="root"}
+: ${op_audit_server_pidfile:="/var/run/op_audit_server.pid"}
+: ${op_audit_server_log:="/var/log/op_audit_server.log"}
+
+pidfile="${op_audit_server_pidfile}"
+command="/usr/sbin/daemon"
+command_args="-f -r -u ${op_audit_server_user} -P ${pidfile} -o ${op_audit_server_log} ${op_audit_server_bin} -c ${op_audit_server_conf}"
+
+start_precmd="op_audit_server_prestart"
+op_audit_server_prestart() {
+    mkdir -p /var/db/op-audit/records
+    touch "${op_audit_server_log}"
+    if [ "${op_audit_server_user}" != "root" ]; then
+        chown -R "${op_audit_server_user}" /var/db/op-audit "${op_audit_server_log}"
+    fi
+}
+
+run_rc_command "$1"

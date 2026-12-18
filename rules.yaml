@@ -1,0 +1,270 @@
+version: "3.0"
+
+# 1. 终端录像全局规则（支持 SIGHUP 动态启停录像）
+recording:
+  enabled: true
+  output_dir: "./records"
+  format: "asciinema-v2-gzip"       # 输出 .cast.gz
+  idle_timeout: "10m"               # 会话空闲超时自动归档
+  flush_interval: "30s"             # 活跃会话定期刷盘周期
+
+# 2. BPF LSM 内核态同步拦截配置（自动探测 /sys/kernel/security/lsm 中的 bpf）
+#   - mode:
+#       "auto"     -> 若内核已启用 lsm=...,bpf，自动切入 BPF LSM (-EPERM + VFS 对象防护)；否则无缝降级为 Tracepoint(SIGKILL)
+#       "enforce"  -> 强制要求 BPF LSM，未启用则启动失败退出
+#       "disabled" -> 禁用 BPF LSM，仅使用 Tracepoint 模式
+#   - vfs_protection: 是否开启 VFS 文件/目录对象级防护（支持 SIGHUP 热开关）
+#   - scope: VFS 对象级防护的作用域（支持 SIGHUP 热更新）
+#       "tty_only"     -> 仅交互终端进程
+#       "login_or_tty" -> 交互终端或具名登录会话（跳过无 loginuid 的系统后台守护进程，推荐）
+#       "all"          -> 全主机所有进程（最严格）
+lsm:
+  mode: "auto"
+  vfs_protection: true
+  scope: "login_or_tty"
+  exempt_comms:                     # VFS 写/删/重命名防护豁免进程名（task->comm，支持 SIGHUP 热更新）
+    - "passwd"
+    - "chpasswd"
+    - "useradd"
+    - "usermod"
+    - "userdel"
+    - "groupadd"
+    - "groupmod"
+    - "visudo"
+    - "vipw"
+    - "systemd-udevd"
+
+# 3. 高危命令拦截与审计规则（双缓冲原子下发至内核 Map，支持 kill -HUP 无撕裂热更新）
+# 当 BPF LSM 激活时，KILL 动作通过 lsm/bprm_check_security 同步返回 -EPERM (Permission denied)；
+# 降级模式下通过 Tracepoint 发送 SIGKILL。
+command_rules:
+  - id: "RULE-RM-001"
+    name: "禁止递归删除系统根目录"
+    enabled: true
+    binary: "rm"
+    require_recursive_flag: true
+    action: "KILL"
+    severity: "CRITICAL"
+    targets:
+      - path: "/"
+        match_mode: "exact"
+
+  - id: "RULE-RM-002"
+    name: "禁止递归删除核心业务与系统目录"
+    enabled: true
+    binary: "rm"
+    require_recursive_flag: true
+    action: "KILL"
+    severity: "HIGH"
+    targets:
+      - path: "/data"
+        match_mode: "prefix"
+      - path: "/etc"
+        match_mode: "prefix"
+      - path: "/boot"
+        match_mode: "prefix"
+      - path: "/usr"
+        match_mode: "prefix"
+      - path: "/var"
+        match_mode: "prefix"
+      - path: "/bin"
+        match_mode: "prefix"
+      - path: "/sbin"
+        match_mode: "prefix"
+      - path: "/lib"
+        match_mode: "prefix"
+      - path: "/lib64"
+        match_mode: "prefix"
+
+  - id: "RULE-RM-003"
+    name: "禁止删除系统核心身份与挂载配置"
+    enabled: true
+    binary: "rm"
+    require_recursive_flag: false
+    action: "KILL"
+    severity: "CRITICAL"
+    targets:
+      - path: "/etc/passwd"
+        match_mode: "exact"
+      - path: "/etc/shadow"
+        match_mode: "exact"
+      - path: "/etc/sudoers"
+        match_mode: "exact"
+      - path: "/etc/fstab"
+        match_mode: "exact"
+
+  - id: "RULE-DISK-001"
+    name: "禁止格式化或擦除物理块设备"
+    enabled: true
+    binaries: ["mkfs", "mkfs.*", "mke2fs", "wipefs"]
+    action: "KILL"
+    severity: "CRITICAL"
+    targets:
+      - path: "/dev"
+        match_mode: "prefix"
+
+  - id: "RULE-DD-001"
+    name: "禁止 dd 直接覆写块设备"
+    enabled: true
+    binary: "dd"
+    match_dd_of: true
+    action: "KILL"
+    severity: "CRITICAL"
+    targets:
+      - path: "/dev/sd"
+        match_mode: "raw_prefix"
+      - path: "/dev/vd"
+        match_mode: "raw_prefix"
+      - path: "/dev/nvme"
+        match_mode: "raw_prefix"
+      - path: "/dev/xvd"
+        match_mode: "raw_prefix"
+      - path: "/dev/hd"
+        match_mode: "raw_prefix"
+      - path: "/dev/md"
+        match_mode: "raw_prefix"
+      - path: "/dev/mapper"
+        match_mode: "prefix"
+
+  - id: "RULE-SHRED-001"
+    name: "禁止 shred 粉碎块设备或核心口令文件"
+    enabled: true
+    binary: "shred"
+    action: "KILL"
+    severity: "CRITICAL"
+    targets:
+      - path: "/dev/sd"
+        match_mode: "raw_prefix"
+      - path: "/dev/vd"
+        match_mode: "raw_prefix"
+      - path: "/dev/nvme"
+        match_mode: "raw_prefix"
+      - path: "/etc/shadow"
+        match_mode: "exact"
+      - path: "/etc/passwd"
+        match_mode: "exact"
+
+  - id: "RULE-PERM-001"
+    name: "禁止递归修改系统根目录及核心目录权限/属主"
+    enabled: true
+    binaries: ["chmod", "chown"]
+    require_recursive_flag: true
+    action: "KILL"
+    severity: "HIGH"
+    targets:
+      - path: "/"
+        match_mode: "exact"
+      - path: "/etc"
+        match_mode: "prefix"
+      - path: "/usr"
+        match_mode: "prefix"
+      - path: "/bin"
+        match_mode: "prefix"
+      - path: "/sbin"
+        match_mode: "prefix"
+      - path: "/boot"
+        match_mode: "prefix"
+      - path: "/lib"
+        match_mode: "prefix"
+      - path: "/lib64"
+        match_mode: "prefix"
+
+  - id: "RULE-POWER-001"
+    name: "高危关机/重启操作审计（如需强阻断可改为 KILL）"
+    enabled: true
+    binaries: ["shutdown", "reboot", "poweroff", "halt"]
+    action: "ALERT"
+    severity: "HIGH"
+
+  - id: "RULE-FW-001"
+    name: "高危清空防火墙规则审计（iptables -F / nft flush）"
+    enabled: true
+    binaries: ["iptables", "ip6tables", "nft"]
+    require_flush_flag: true
+    action: "ALERT"
+    severity: "MEDIUM"
+
+# 4. BPF LSM VFS 内核对象级防绕过规则（仅在 BPF LSM 激活时生效，支持 SIGHUP 原子热更新）
+# 直接拦截任何语言/脚本/重定向/改名二进制对受保护文件、目录和块设备的破坏操作：
+#   - ops: "write"（file_open 写打开）| "unlink"（unlink/rmdir 删除）| "rename"（mv 移走或覆写）
+#   - action: "KILL"（内核同步返回 -EPERM）| "ALERT"（仅告警）
+vfs_rules:
+  - id: "LSM-DEV-001"
+    name: "禁止任意进程写打开、删除或重命名物理块设备"
+    enabled: true
+    ops: ["write", "unlink", "rename"]
+    action: "KILL"
+    severity: "CRITICAL"
+    targets:
+      - path: "/dev/sd"
+        match_mode: "raw_prefix"
+      - path: "/dev/vd"
+        match_mode: "raw_prefix"
+      - path: "/dev/nvme"
+        match_mode: "raw_prefix"
+      - path: "/dev/xvd"
+        match_mode: "raw_prefix"
+      - path: "/dev/hd"
+        match_mode: "raw_prefix"
+      - path: "/dev/md"
+        match_mode: "raw_prefix"
+      - path: "/dev/mapper"
+        match_mode: "prefix"
+
+  - id: "LSM-AUTH-001"
+    name: "禁止非豁免进程篡改、删除或移动系统核心身份与挂载文件"
+    enabled: true
+    ops: ["write", "unlink", "rename"]
+    action: "KILL"
+    severity: "CRITICAL"
+    targets:
+      - path: "/etc/shadow"
+        match_mode: "exact"
+      - path: "/etc/passwd"
+        match_mode: "exact"
+      - path: "/etc/sudoers"
+        match_mode: "exact"
+      - path: "/etc/fstab"
+        match_mode: "exact"
+
+  - id: "LSM-ROOT-001"
+    name: "禁止任意进程删除或移走系统顶级目录与业务根目录本身"
+    enabled: true
+    ops: ["unlink", "rename"]
+    action: "KILL"
+    severity: "CRITICAL"
+    targets:
+      - path: "/data"
+        match_mode: "exact"
+      - path: "/etc"
+        match_mode: "exact"
+      - path: "/boot"
+        match_mode: "exact"
+      - path: "/usr"
+        match_mode: "exact"
+      - path: "/var"
+        match_mode: "exact"
+      - path: "/bin"
+        match_mode: "exact"
+      - path: "/sbin"
+        match_mode: "exact"
+      - path: "/lib"
+        match_mode: "exact"
+      - path: "/lib64"
+        match_mode: "exact"
+
+  # 可选示例：将指定业务只读/不可删子目录整棵目录树锁定（取消注释后 kill -HUP 立即生效）
+  # - id: "LSM-BIZ-001"
+  #   name: "禁止删除核心不可变数据目录树"
+  #   enabled: true
+  #   ops: ["unlink", "rename"]
+  #   action: "KILL"
+  #   severity: "HIGH"
+  #   targets:
+  #     - path: "/data/prod"
+  #       match_mode: "prefix"
+
+# 5. 阻断与告警联动规则（支持 SIGHUP 热更新）
+alerting:
+  inject_tty_banner: true           # 在对应会话的 .cast.gz 录像中插入阻断/告警横幅
+  log_non_tty_blocks: true          # 非交互式进程触发阻断/告警时是否输出日志（始终不建录像文件）

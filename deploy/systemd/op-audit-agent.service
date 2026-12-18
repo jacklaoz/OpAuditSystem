@@ -1,0 +1,30 @@
+[Unit]
+Description=OpAudit & BPF LSM Host Agent
+Documentation=https://github.com/jacklaoz/OpAuditSystem
+After=network-online.target local-fs.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/var/lib/op-audit/agent
+ExecStart=/usr/local/bin/op-audit -c /etc/op-audit/agent.conf
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=always
+RestartSec=5s
+# 优雅退出窗口：确保活跃会话 .cast.gz 完成归档并刷新 Spool 队列
+TimeoutStopSec=15s
+LimitMEMLOCK=infinity
+LimitNOFILE=65536
+OOMScoreAdjust=-500
+
+NoNewPrivileges=true
+PrivateTmp=true
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=op-audit-agent
+
+[Install]
+WantedBy=multi-user.target
