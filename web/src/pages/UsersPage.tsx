@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from 'react'
-import { Edit3, KeyRound, Lock, Plus, Shield, ShieldOff, Trash2, UserCheck, Users, X } from 'lucide-react'
+import { Activity, Edit3, KeyRound, Lock, Plus, Shield, ShieldOff, Trash2, UserCheck, Users, X } from 'lucide-react'
 import { api } from '../api'
 import { useAuth } from '../context/AuthContext'
-import { AccessPoliciesPanel, AuthSecurityPanel, UserGroupsPanel } from '../components/GovernancePanels'
+import { AccessPoliciesPanel, AuthSecurityPanel, SIEMObservabilityPanel, UserGroupsPanel } from '../components/GovernancePanels'
 import type { User, UserRole } from '../types'
 import { formatDateTime } from '../utils/format'
 
-type GovTab = 'users' | 'groups' | 'policies' | 'auth'
+type GovTab = 'users' | 'groups' | 'policies' | 'auth' | 'siem'
 
 export function UsersPage() {
   const { user: currentUser } = useAuth()
@@ -168,11 +168,21 @@ export function UsersPage() {
           <KeyRound className="h-3.5 w-3.5" />
           MFA / LDAP / OIDC 认证配置
         </button>
+        <button
+          onClick={() => setActiveTab('siem')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold ${
+            activeTab === 'siem' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Activity className="h-3.5 w-3.5" />
+          SIEM 与 Prometheus 集成
+        </button>
       </div>
 
       {activeTab === 'groups' && <UserGroupsPanel users={users} />}
       {activeTab === 'policies' && <AccessPoliciesPanel users={users} />}
       {activeTab === 'auth' && <AuthSecurityPanel />}
+      {activeTab === 'siem' && <SIEMObservabilityPanel />}
 
       {activeTab === 'users' && (
         <>

@@ -63,6 +63,7 @@ type ExternalIdentity struct {
 	Username    string
 	DisplayName string
 	Role        string
+	Groups      []string
 }
 
 func dialLDAP(cfg store.LDAPConfig) (*ldap.Conn, error) {
@@ -365,18 +366,29 @@ func ExchangeOIDCCode(ctx context.Context, ep *ResolvedOIDCEndpoints, cfg store.
 	}
 
 	role := store.RoleViewer
-	if gc := strings.TrimSpace(cfg.AdminGroupClaim); gc != "" && strings.TrimSpace(cfg.AdminGroupValue) != "" {
-		want := strings.TrimSpace(cfg.AdminGroupValue)
-		switch v := claims[gc].(type) {
-		case string:
-			if strings.EqualFold(strings.TrimSpace(v), want) {
-				role = store.RoleAdmin
+	groupClaim := strings.TrimSpace(cfg.AdminGroupClaim)
+	if groupClaim == "" && cfg.SyncGroups {
+		groupClaim = "groups"
+	}
+
+	var extractedGroups []string
+	if groupClaim != "" {
+		extractedGroups = extractClaimGroups(claims[groupClaim])
+	}
+
+	if len(extractedGroups) > 0 && strings.TrimSpace(cfg.AdminGroupValue) != "" {
+		wantValues := make([]string, 0, 4)
+		for _, item := range strings.Split(cfg.AdminGroupValue, ",") {
+			if v := strings.TrimSpace(item); v != "" {
+				wantValues = append(wantValues, v)
 			}
-		case []any:
-			for _, item := range v {
-				if strings.EqualFold(strings.TrimSpace(claimAsString(item)), want) {
+		}
+	matchAdmin:
+		for _, g := range extractedGroups {
+			for _, want := range wantValues {
+				if strings.EqualFold(g, want) {
 					role = store.RoleAdmin
-					break
+					break matchAdmin
 				}
 			}
 		}
@@ -385,7 +397,40 @@ func ExchangeOIDCCode(ctx context.Context, ep *ResolvedOIDCEndpoints, cfg store.
 		Username:    username,
 		DisplayName: displayName,
 		Role:        role,
+		Groups:      extractedGroups,
 	}, nil
+}
+
+func extractClaimGroups(raw any) []string {
+	var out []string
+	seen := make(map[string]bool)
+	add := func(s string) {
+		s = strings.TrimSpace(s)
+		if s == "" || len(out) >= 50 {
+			return
+		}
+		key := strings.ToLower(s)
+		if seen[key] {
+			return
+		}
+		seen[key] = true
+		out = append(out, s)
+	}
+	switch v := raw.(type) {
+	case string:
+		for _, seg := range strings.Split(v, ",") {
+			add(seg)
+		}
+	case []string:
+		for _, item := range v {
+			add(item)
+		}
+	case []any:
+		for _, item := range v {
+			add(claimAsString(item))
+		}
+	}
+	return out
 }
 
 func claimAsString(v any) string {

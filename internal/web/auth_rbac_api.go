@@ -275,6 +275,9 @@ func (s *Server) handleOIDCCallback(c *gin.Context) {
 		c.Redirect(http.StatusFound, "/login?sso_error="+url.QueryEscape(err.Error()))
 		return
 	}
+	if cfg.OIDC.SyncGroups && len(extID.Groups) > 0 {
+		_ = s.opts.Store.SyncUserGroupsByNames(u.ID, extID.Groups)
+	}
 
 	// 签发 60 秒一次性交换码，避免在浏览器 URL / Referer 中暴露长期 JWT
 	ssoCode, _ := store.RandomHex(20)
@@ -559,6 +562,7 @@ func (s *Server) handleUpdateAuthSecuritySettings(c *gin.Context) {
 		} `json:"ldap"`
 		OIDC *struct {
 			Enabled         bool   `json:"enabled"`
+			ProviderPreset  string `json:"provider_preset"`
 			ProviderName    string `json:"provider_name"`
 			IssuerURL       string `json:"issuer_url"`
 			AuthURL         string `json:"auth_url"`
@@ -572,6 +576,7 @@ func (s *Server) handleUpdateAuthSecuritySettings(c *gin.Context) {
 			DisplayClaim    string `json:"display_claim"`
 			AdminGroupClaim string `json:"admin_group_claim"`
 			AdminGroupValue string `json:"admin_group_value"`
+			SyncGroups      bool   `json:"sync_groups"`
 		} `json:"oidc"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -612,6 +617,7 @@ func (s *Server) handleUpdateAuthSecuritySettings(c *gin.Context) {
 	}
 	if req.OIDC != nil {
 		cur.OIDC.Enabled = req.OIDC.Enabled
+		cur.OIDC.ProviderPreset = strings.TrimSpace(req.OIDC.ProviderPreset)
 		cur.OIDC.ProviderName = strings.TrimSpace(req.OIDC.ProviderName)
 		cur.OIDC.IssuerURL = strings.TrimSpace(req.OIDC.IssuerURL)
 		cur.OIDC.AuthURL = strings.TrimSpace(req.OIDC.AuthURL)
@@ -624,6 +630,7 @@ func (s *Server) handleUpdateAuthSecuritySettings(c *gin.Context) {
 		cur.OIDC.DisplayClaim = strings.TrimSpace(req.OIDC.DisplayClaim)
 		cur.OIDC.AdminGroupClaim = strings.TrimSpace(req.OIDC.AdminGroupClaim)
 		cur.OIDC.AdminGroupValue = strings.TrimSpace(req.OIDC.AdminGroupValue)
+		cur.OIDC.SyncGroups = req.OIDC.SyncGroups
 		if req.OIDC.ClientSecret != "" {
 			enc, err := security.EncryptSecret(vKey, req.OIDC.ClientSecret)
 			if err != nil {

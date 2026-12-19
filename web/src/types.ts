@@ -420,7 +420,16 @@ export interface SSHSettingsResponse {
   online_tunnels: string[] | null
 }
 
-export type NotifyChannelType = 'feishu' | 'dingtalk' | 'wecom' | 'webhook'
+export type NotifyChannelType =
+  | 'feishu'
+  | 'dingtalk'
+  | 'wecom'
+  | 'slack'
+  | 'teams'
+  | 'pagerduty'
+  | 'discord'
+  | 'email'
+  | 'webhook'
 
 export interface NotifyChannel {
   id: number
@@ -517,6 +526,7 @@ export interface AuthSecuritySettings {
   }
   oidc: {
     enabled: boolean
+    provider_preset?: string
     provider_name: string
     issuer_url: string
     auth_url: string
@@ -530,6 +540,7 @@ export interface AuthSecuritySettings {
     display_claim: string
     admin_group_claim: string
     admin_group_value: string
+    sync_groups?: boolean
   }
 }
 
@@ -840,5 +851,64 @@ export interface SearchIndexStatus {
   total_commands: number
   total_audit_events: number
   total_db_audit_logs: number
+}
+
+// ==================== SIEM 流式外发 & Prometheus 可观测性类型 ====================
+
+export interface SIEMSyslogConfig {
+  enabled: boolean
+  protocol: 'tcp' | 'tls' | 'udp' | string
+  address: string
+  format: 'cef' | 'json' | string
+  skip_tls_verify: boolean
+  min_severity: string
+}
+
+export interface SIEMSplunkConfig {
+  enabled: boolean
+  endpoint: string
+  has_token: boolean
+  index: string
+  source: string
+  sourcetype: string
+  skip_tls_verify: boolean
+  min_severity: string
+}
+
+export interface SIEMDatadogConfig {
+  enabled: boolean
+  site: string
+  endpoint: string
+  has_api_key: boolean
+  service: string
+  env: string
+  tags: string
+  min_severity: string
+}
+
+export interface SIEMConfig {
+  syslog: SIEMSyslogConfig
+  splunk: SIEMSplunkConfig
+  datadog: SIEMDatadogConfig
+}
+
+export interface SIEMDeliveryStat {
+  ok: number
+  error: number
+}
+
+export interface SIEMConfigResponse {
+  config: SIEMConfig
+  stats: Record<string, SIEMDeliveryStat>
+  notify_stats?: Record<string, SIEMDeliveryStat>
+  prometheus_endpoint: string
+  prometheus_token_required: boolean
+}
+
+export interface SIEMSinkTestResult {
+  enabled: boolean
+  ok: boolean
+  error?: string
+  latency_ms: number
 }
 

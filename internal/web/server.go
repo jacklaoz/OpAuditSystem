@@ -25,6 +25,7 @@ import (
 	"op-audit/internal/notify"
 	"op-audit/internal/rules"
 	"op-audit/internal/security"
+	"op-audit/internal/siem"
 	"op-audit/internal/sshbastion"
 	"op-audit/internal/storage"
 	"op-audit/internal/store"
@@ -62,6 +63,7 @@ type ServerOptions struct {
 	RulesPath      string
 	RecordsDir     string
 	JWTSecret      string
+	MetricsToken   string // 可选：Prometheus /metrics Bearer 采集令牌（留空则仅限本机 127.0.0.1 或有效管理员 JWT 访问）
 	SSHGatewayAddr string // 可选：原生 SSH 代理网关监听地址（如 ":2222"，留空则不启用）
 	GuacdAddr      string // 可选：Windows RDP 代理 guacd 地址（默认 "127.0.0.1:4822"）
 	WebFS          fs.FS  // 嵌入的 web/dist 文件系统
@@ -79,6 +81,7 @@ type Server struct {
 	storageMgr *storage.Manager
 	tunnelHub  *tunnel.Hub
 	notifier   *notify.Dispatcher
+	siemExp    *siem.Exporter
 	sshMgr     *sshbastion.Manager
 	sshGateway *sshbastion.GatewayServer
 	loginGuard *security.LoginGuard
@@ -86,6 +89,7 @@ type Server struct {
 	p3         *phase3State
 	wgMgr      *wireguard.Manager
 	indexer    *searchIndexer
+	startedAt  time.Time
 }
 
 type authClaims struct {
@@ -119,9 +123,12 @@ func NewServer(opts ServerOptions) *Server {
 		loginGuard: security.NewLoginGuard(6, 5*time.Minute, 60*time.Second),
 		authState:  newPhase2AuthState(),
 		p3:         newPhase3State(),
+		startedAt:  time.Now(),
 	}
 	if opts.Store != nil {
 		s.notifier = notify.NewDispatcher(opts.Store)
+		s.siemExp = siem.NewExporter(opts.Store)
+		s.notifier.SetSIEMHook(s.siemExp.Enqueue)
 		s.wgMgr = wireguard.NewManager(opts.Store, s.notifier)
 		s.indexer = newSearchIndexer(s)
 		if mgr, err := sshbastion.NewManager(opts.Store, opts.RecordsDir, opts.RulesPath, s.tunnelHub, s.notifier, s.storageMgr); err == nil {
@@ -169,6 +176,9 @@ func (s *Server) Close() {
 	}
 	if s.notifier != nil {
 		s.notifier.Close()
+	}
+	if s.siemExp != nil {
+		s.siemExp.Close()
 	}
 	if s.wgMgr != nil {
 		s.wgMgr.Close()
@@ -244,9 +254,11 @@ func (s *Server) registerRoutes() {
 			s.registerPhase3Routes(api, authed, admin)
 			s.registerPhase4WireGuardRoutes(authed, admin)
 			s.registerSearchRoutes(authed, admin)
+			s.registerSIEMRoutes(admin)
 		}
 	}
 
+	s.registerMetricsRoute()
 	s.registerStaticSPA()
 }
 

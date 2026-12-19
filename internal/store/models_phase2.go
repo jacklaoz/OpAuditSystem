@@ -97,8 +97,9 @@ type LDAPConfig struct {
 
 type OIDCConfig struct {
 	Enabled         bool   `json:"enabled"`
-	ProviderName    string `json:"provider_name"` // 展示名，如 "企业 OIDC / 飞书"
-	IssuerURL       string `json:"issuer_url"`    // 支持 /.well-known/openid-configuration 自动发现
+	ProviderPreset  string `json:"provider_preset"` // okta | entra | google | auth0 | keycloak | custom
+	ProviderName    string `json:"provider_name"`   // 展示名，如 "Okta SSO / Microsoft Entra ID"
+	IssuerURL       string `json:"issuer_url"`      // 支持 /.well-known/openid-configuration 自动发现
 	AuthURL         string `json:"auth_url"`
 	TokenURL        string `json:"token_url"`
 	UserInfoURL     string `json:"userinfo_url"`
@@ -106,9 +107,10 @@ type OIDCConfig struct {
 	ClientSecretEnc string `json:"-"` // AES-256-GCM 密文
 	HasClientSecret bool   `json:"has_client_secret"`
 	RedirectURL     string `json:"redirect_url"`
-	Scopes          string `json:"scopes"`         // 默认 "openid profile email"
-	UsernameClaim   string `json:"username_claim"` // 默认 "preferred_username"
-	DisplayClaim    string `json:"display_claim"`  // 默认 "name"
-	AdminGroupClaim string `json:"admin_group_claim"`
-	AdminGroupValue string `json:"admin_group_value"`
+	Scopes          string `json:"scopes"`            // 默认 "openid profile email"
+	UsernameClaim   string `json:"username_claim"`    // 默认 "preferred_username"
+	DisplayClaim    string `json:"display_claim"`     // 默认 "name"
+	AdminGroupClaim string `json:"admin_group_claim"` // 默认 "groups"
+	AdminGroupValue string `json:"admin_group_value"` // 支持逗号分隔多个管理员组名
+	SyncGroups      bool   `json:"sync_groups"`       // 登录时自动将 IdP groups claim 同步至平台 RBAC 用户组
 }

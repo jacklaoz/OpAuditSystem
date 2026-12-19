@@ -18,22 +18,78 @@ interface Props {
   onClose: () => void
 }
 
-const CHANNEL_TYPE_META: Record<NotifyChannelType, { label: string; placeholder: string }> = {
+const CHANNEL_TYPE_META: Record<
+  NotifyChannelType,
+  {
+    label: string
+    placeholder: string
+    urlLabel?: string
+    urlOptional?: boolean
+    secretLabel: string
+    secretPlaceholder: string
+    secretRequired?: boolean
+    hint?: string
+  }
+> = {
+  slack: {
+    label: 'Slack (Block Kit)',
+    placeholder: 'https://hooks.slack.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXX',
+    secretLabel: '可选扩展令牌',
+    secretPlaceholder: 'Incoming Webhook 留空即可',
+  },
+  teams: {
+    label: 'Microsoft Teams',
+    placeholder: 'https://your-org.webhook.office.com/webhookb2/...',
+    secretLabel: '可选密钥',
+    secretPlaceholder: 'Adaptive Card Webhook 留空即可',
+  },
+  pagerduty: {
+    label: 'PagerDuty (Events v2)',
+    placeholder: 'https://events.pagerduty.com/v2/enqueue（留空使用官方默认地址）',
+    urlLabel: 'Events API v2 地址（留空自动填官方地址）',
+    urlOptional: true,
+    secretLabel: 'Integration / Routing Key *',
+    secretPlaceholder: '32 位 PagerDuty Events API v2 Routing Key',
+    secretRequired: true,
+    hint: 'PagerDuty 自动按主机+规则生成 dedup_key 去重，并将 CRITICAL/HIGH/MEDIUM/LOW 映射为对应故障级别。',
+  },
+  discord: {
+    label: 'Discord Webhook',
+    placeholder: 'https://discord.com/api/webhooks/123456789/abcdefg...',
+    secretLabel: '可选密钥',
+    secretPlaceholder: '留空即可',
+  },
+  email: {
+    label: '邮件通知 (SMTP / SES / SendGrid)',
+    urlLabel: 'SMTP 连接 URI *',
+    placeholder: 'smtp://user@smtp.sendgrid.net:587?from=alerts@corp.com&to=secops@corp.com',
+    secretLabel: 'SMTP 密码 / App Key',
+    secretPlaceholder: 'SMTP 认证密码或 Amazon SES / SendGrid API Key',
+    hint: '支持 smtp:// (STARTTLS) 与 smtps:// (隐式 TLS 465)；多个收件人可用逗号分隔，如 to=a@corp.com,b@corp.com；内网免密中继可省略用户名与密码。',
+  },
   feishu: {
     label: '飞书机器人',
     placeholder: 'https://open.feishu.cn/open-apis/bot/v2/hook/xxxx',
+    secretLabel: '签名密钥 Secret（可选）',
+    secretPlaceholder: '飞书机器人签名校验密钥',
   },
   dingtalk: {
     label: '钉钉机器人',
     placeholder: 'https://oapi.dingtalk.com/robot/send?access_token=xxxx',
+    secretLabel: '加签密钥 Secret（可选）',
+    secretPlaceholder: 'SECxxxx 钉钉加签密钥',
   },
   wecom: {
     label: '企业微信机器人',
     placeholder: 'https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxxx',
+    secretLabel: '可选密钥',
+    secretPlaceholder: '企业微信群机器人留空即可',
   },
   webhook: {
     label: '通用 Webhook (JSON)',
     placeholder: 'https://your-siem.internal/api/webhook',
+    secretLabel: 'HMAC-SHA256 签名密钥（可选）',
+    secretPlaceholder: '自动附加 X-Audit-Signature 请求头',
   },
 }
 
@@ -166,7 +222,7 @@ export function NotifySettingsModal({ settings, onSettingsUpdated, onClose }: Pr
           <div>
             <h3 className="text-base font-semibold text-slate-900">终端水印与实时告警通知设置</h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              配置网页终端防截屏动态水印，以及飞书 / 钉钉 / 企业微信 / Webhook 高危实时推送
+              配置网页终端防截屏动态水印，以及 Slack / Microsoft Teams / PagerDuty / Discord / Email / 飞书 / 钉钉 / 企业微信 / Webhook 高危实时推送
             </p>
           </div>
           <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
@@ -253,10 +309,21 @@ export function NotifySettingsModal({ settings, onSettingsUpdated, onClose }: Pr
                       onChange={(e) => setType(e.target.value as NotifyChannelType)}
                       className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
                     >
-                      <option value="feishu">飞书机器人 (Feishu / Lark)</option>
-                      <option value="dingtalk">钉钉机器人 (DingTalk)</option>
-                      <option value="wecom">企业微信机器人 (WeCom)</option>
-                      <option value="webhook">通用 Webhook (JSON + HMAC)</option>
+                      <optgroup label="欧美 / 国际主流 (Global Enterprise)">
+                        <option value="slack">Slack Incoming Webhook (Block Kit)</option>
+                        <option value="teams">Microsoft Teams (Adaptive Card)</option>
+                        <option value="pagerduty">PagerDuty On-Call (Events API v2)</option>
+                        <option value="discord">Discord Webhook (Embed)</option>
+                        <option value="email">邮件通知 (SMTP / Amazon SES / SendGrid)</option>
+                      </optgroup>
+                      <optgroup label="中国企业办公 (China Enterprise)">
+                        <option value="feishu">飞书机器人 (Feishu / Lark)</option>
+                        <option value="dingtalk">钉钉机器人 (DingTalk)</option>
+                        <option value="wecom">企业微信机器人 (WeCom)</option>
+                      </optgroup>
+                      <optgroup label="通用集成 (Generic)">
+                        <option value="webhook">通用 Webhook (JSON + HMAC)</option>
+                      </optgroup>
                     </select>
                   </div>
                   <div>
@@ -264,29 +331,37 @@ export function NotifySettingsModal({ settings, onSettingsUpdated, onClose }: Pr
                     <input
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="如：安全运维群飞书通知"
+                      placeholder="如：SecOps Slack / PagerDuty On-Call / 安全告警群"
                       className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">Webhook 地址 *</label>
+                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                    {CHANNEL_TYPE_META[type].urlLabel || 'Webhook 地址 *'}
+                  </label>
                   <input
-                    required
+                    required={!CHANNEL_TYPE_META[type].urlOptional}
                     value={url}
                     onChange={(e) => setUrl(e.target.value)}
                     placeholder={CHANNEL_TYPE_META[type].placeholder}
                     className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono bg-white"
                   />
+                  {CHANNEL_TYPE_META[type].hint && (
+                    <p className="text-[11px] text-slate-500 mt-1">{CHANNEL_TYPE_META[type].hint}</p>
+                  )}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 mb-1">签名密钥 Secret（可选）</label>
+                    <label className="block text-xs font-medium text-slate-700 mb-1">
+                      {CHANNEL_TYPE_META[type].secretLabel}
+                    </label>
                     <input
                       type="password"
+                      required={CHANNEL_TYPE_META[type].secretRequired}
                       value={secret}
                       onChange={(e) => setSecret(e.target.value)}
-                      placeholder="飞书/钉钉加签密钥"
+                      placeholder={CHANNEL_TYPE_META[type].secretPlaceholder}
                       className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
                     />
                   </div>
@@ -338,7 +413,7 @@ export function NotifySettingsModal({ settings, onSettingsUpdated, onClose }: Pr
               <div className="text-xs text-slate-400 text-center py-6">加载中...</div>
             ) : channels.length === 0 ? (
               <div className="p-6 rounded-xl border border-dashed border-slate-300 text-center text-xs text-slate-400">
-                暂未配置外部告警通道。点击右上角「新增渠道」对接飞书、钉钉、企业微信或自建 Webhook。
+                暂未配置外部告警通道。点击右上角「新增渠道」对接 Slack、Teams、PagerDuty、Discord、SMTP 邮件、飞书、钉钉、企业微信或 Webhook。
               </div>
             ) : (
               <div className="space-y-2">

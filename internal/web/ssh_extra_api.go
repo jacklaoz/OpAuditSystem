@@ -325,10 +325,20 @@ func (s *Server) handleExportSSHFiles(c *gin.Context) {
 	c.Data(http.StatusOK, "text/csv; charset=utf-8", buf.Bytes())
 }
 
-// ==================== 告警通知渠道 (飞书 / 钉钉 / 企业微信 / Webhook) ====================
+// ==================== 告警通知渠道 (Slack / Teams / PagerDuty / Discord / Email / 飞书 / 钉钉 / 企业微信 / Webhook) ====================
 
 func normalizeNotifyType(t string) string {
 	switch strings.ToLower(strings.TrimSpace(t)) {
+	case "slack":
+		return "slack"
+	case "teams", "msteams", "ms_teams":
+		return "teams"
+	case "pagerduty", "pd":
+		return "pagerduty"
+	case "discord":
+		return "discord"
+	case "email", "smtp":
+		return "email"
 	case "feishu", "lark":
 		return "feishu"
 	case "dingtalk", "ding":
@@ -338,6 +348,23 @@ func normalizeNotifyType(t string) string {
 	default:
 		return "webhook"
 	}
+}
+
+func validateNotifyEndpoint(chType, rawURL string) (string, error) {
+	u := strings.TrimSpace(rawURL)
+	if chType == "pagerduty" && u == "" {
+		return notify.DefaultPagerDutyEndpoint, nil
+	}
+	if chType == "email" {
+		if !strings.HasPrefix(u, "smtp://") && !strings.HasPrefix(u, "smtps://") {
+			return "", errors.New("Email 渠道地址必须为 smtp:// 或 smtps:// 格式（如 smtp://host:587?from=a@b.com&to=c@b.com&user=apikey）")
+		}
+		return u, nil
+	}
+	if !strings.HasPrefix(u, "http://") && !strings.HasPrefix(u, "https://") {
+		return "", errors.New("webhook_url 必须以 http:// 或 https:// 开头")
+	}
+	return u, nil
 }
 
 func (s *Server) handleListNotifyChannels(c *gin.Context) {
@@ -363,12 +390,17 @@ func (s *Server) handleCreateNotifyChannel(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "参数错误"})
 		return
 	}
-	req.WebhookURL = strings.TrimSpace(req.WebhookURL)
-	if !strings.HasPrefix(req.WebhookURL, "http://") && !strings.HasPrefix(req.WebhookURL, "https://") {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "webhook_url 必须以 http:// 或 https:// 开头"})
+	chType := normalizeNotifyType(req.Type)
+	normURL, uErr := validateNotifyEndpoint(chType, req.WebhookURL)
+	if uErr != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": uErr.Error()})
 		return
 	}
-	chType := normalizeNotifyType(req.Type)
+	if chType == "pagerduty" && strings.TrimSpace(req.Secret) == "" {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "PagerDuty 渠道必须在 secret 字段提供 Integration / Routing Key"})
+		return
+	}
+	req.WebhookURL = normURL
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		name = chType + "-告警机器人"
@@ -425,11 +457,18 @@ func (s *Server) handleUpdateNotifyChannel(c *gin.Context) {
 		updates["type"] = normalizeNotifyType(req.Type)
 	}
 	if v := strings.TrimSpace(req.WebhookURL); v != "" {
-		if !strings.HasPrefix(v, "http://") && !strings.HasPrefix(v, "https://") {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "webhook_url 必须以 http:// 或 https:// 开头"})
+		effType := ""
+		if req.Type != "" {
+			effType = normalizeNotifyType(req.Type)
+		} else if existing, gErr := s.opts.Store.GetNotifyChannelByID(id); gErr == nil {
+			effType = existing.Type
+		}
+		normURL, uErr := validateNotifyEndpoint(effType, v)
+		if uErr != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": uErr.Error()})
 			return
 		}
-		updates["webhook_url"] = v
+		updates["webhook_url"] = normURL
 	}
 	if req.ClearSecret {
 		updates["secret"] = ""

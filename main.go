@@ -871,6 +871,7 @@ func main() {
 	adminPass := flag.String("admin-pass", envOrDefault("OP_AUDIT_ADMIN_PASS", "Admin@123456"), "initial admin password on first boot")
 	viewerPass := flag.String("viewer-pass", envOrDefault("OP_AUDIT_VIEWER_PASS", "Viewer@123456"), "initial viewer password on first boot")
 	jwtSecretFlag := flag.String("jwt-secret", envOrDefault("OP_AUDIT_JWT_SECRET", ""), "JWT signing secret (auto-generated in SQLite if empty)")
+	metricsTokenFlag := flag.String("metrics-token", envOrDefault("OP_AUDIT_METRICS_TOKEN", ""), "optional Bearer token for Prometheus /metrics scraping (loopback or JWT allowed if empty)")
 	enrollTokenFlag := flag.String("enroll-token", envOrDefault("OP_AUDIT_ENROLL_TOKEN", ""), "cluster enrollment token for Agent registration")
 
 	// Agent 远程上报模式专用参数 (-mode=agent)
@@ -1070,6 +1071,7 @@ func main() {
 			RulesPath:      *rulesPath,
 			RecordsDir:     outDir,
 			JWTSecret:      jwtSecret,
+			MetricsToken:   *metricsTokenFlag,
 			SSHGatewayAddr: *sshGatewayAddr,
 			GuacdAddr:      *guacdAddr,
 			WebFS:          embeddedWebFS,
@@ -1269,6 +1271,7 @@ func main() {
 			RulesPath:      *rulesPath,
 			RecordsDir:     outDir,
 			JWTSecret:      jwtSecret,
+			MetricsToken:   *metricsTokenFlag,
 			SSHGatewayAddr: *sshGatewayAddr,
 			GuacdAddr:      *guacdAddr,
 			WebFS:          embeddedWebFS,

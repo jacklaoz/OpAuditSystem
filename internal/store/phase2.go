@@ -135,6 +135,66 @@ func (s *Store) ListUserGroupIDsForUser(userID uint) []uint {
 	return ids
 }
 
+// SyncUserGroupsByNames 将外部 IdP (Okta / Entra ID / Auth0 / Keycloak) 声明的用户组同步到平台 RBAC 用户组（幂等追加，不误删手动分配组）
+func (s *Store) SyncUserGroupsByNames(userID uint, names []string) error {
+	if userID == 0 || len(names) == 0 {
+		return nil
+	}
+	clean := make([]string, 0, len(names))
+	seen := make(map[string]bool)
+	for _, raw := range names {
+		n := strings.TrimSpace(raw)
+		if n == "" {
+			continue
+		}
+		if len(n) > 64 {
+			n = n[:64]
+		}
+		key := strings.ToLower(n)
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		clean = append(clean, n)
+		if len(clean) >= 50 {
+			break
+		}
+	}
+	if len(clean) == 0 {
+		return nil
+	}
+
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		for _, gName := range clean {
+			var grp UserGroup
+			err := tx.Where("name = ?", gName).First(&grp).Error
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				grp = UserGroup{
+					Name:        gName,
+					Description: "OIDC auto-synced group",
+					CreatedBy:   "oidc-sync",
+				}
+				if cErr := tx.Create(&grp).Error; cErr != nil {
+					return cErr
+				}
+			} else if err != nil {
+				return err
+			}
+
+			var cnt int64
+			if err := tx.Model(&UserGroupMember{}).Where("group_id = ? AND user_id = ?", grp.ID, userID).Count(&cnt).Error; err != nil {
+				return err
+			}
+			if cnt == 0 {
+				if err := tx.Create(&UserGroupMember{GroupID: grp.ID, UserID: userID}).Error; err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	})
+}
+
 // ==================== 2. 细粒度资产访问授权规则 (RBAC) ====================
 
 func (s *Store) ListAccessPolicies() ([]AccessPolicy, error) {

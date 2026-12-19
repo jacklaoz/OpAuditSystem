@@ -29,6 +29,9 @@ import type {
   RulesResponse,
   SearchIndexStatus,
   SFTPFileEntry,
+  SIEMConfig,
+  SIEMConfigResponse,
+  SIEMSinkTestResult,
   SSHAsset,
   SSHAuthType,
   SSHCommandLog,
@@ -879,5 +882,24 @@ export const api = {
     }>('/api/v1/search/rebuild', {
       method: 'POST',
       body: JSON.stringify({ force_recordings }),
+    }),
+
+  // ==================== SIEM 实时外发 (Syslog CEF / Splunk HEC / Datadog) & Prometheus ====================
+
+  getSIEMConfig: () => request<SIEMConfigResponse>('/api/v1/siem/config'),
+
+  updateSIEMConfig: (payload: {
+    syslog?: SIEMConfig['syslog']
+    splunk?: Partial<SIEMConfig['splunk']> & { token?: string; clear_token?: boolean }
+    datadog?: Partial<SIEMConfig['datadog']> & { api_key?: string; clear_api_key?: boolean }
+  }) =>
+    request<{ config: SIEMConfig }>('/api/v1/siem/config', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  testSIEM: () =>
+    request<{ results: Record<string, SIEMSinkTestResult> }>('/api/v1/siem/test', {
+      method: 'POST',
     }),
 }
