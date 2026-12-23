@@ -67,6 +67,7 @@ const (
 	MaxTargetsPerRule   = 16
 	MaxVFSRules         = 32
 	MaxExemptComms      = 16
+	MaxExecExemptions   = 16
 	TaskCommLenBPF      = 16
 	CmdEventPayloadSize = 124
 )
@@ -87,8 +88,9 @@ type RuleConfig struct {
 		Scope         string   `yaml:"scope" json:"scope"`
 		ExemptComms   []string `yaml:"exempt_comms" json:"exempt_comms"`
 	} `yaml:"lsm" json:"lsm"`
-	CommandRules []CommandRuleConfig `yaml:"command_rules" json:"command_rules"`
-	VFSRules     []VFSRuleConfig     `yaml:"vfs_rules" json:"vfs_rules"`
+	CommandRules   []CommandRuleConfig   `yaml:"command_rules" json:"command_rules"`
+	ExecExemptions []ExecExemptionConfig `yaml:"exec_exemptions,omitempty" json:"exec_exemptions,omitempty"`
+	VFSRules       []VFSRuleConfig       `yaml:"vfs_rules" json:"vfs_rules"`
 	Alerting     struct {
 		InjectTTYBanner *bool `yaml:"inject_tty_banner" json:"inject_tty_banner"`
 		LogNonTTYBlocks *bool `yaml:"log_non_tty_blocks" json:"log_non_tty_blocks"`
@@ -109,6 +111,17 @@ type CommandRuleConfig struct {
 	Action               string             `yaml:"action" json:"action"`
 	Severity             string             `yaml:"severity" json:"severity"`
 	Targets              []TargetRuleConfig `yaml:"targets,omitempty" json:"targets,omitempty"`
+}
+
+type ExecExemptionConfig struct {
+	ID          string             `yaml:"id" json:"id"`
+	Name        string             `yaml:"name" json:"name"`
+	Enabled     bool               `yaml:"enabled" json:"enabled"`
+	CallerPath  string             `yaml:"caller_path" json:"caller_path"`
+	Binary      string             `yaml:"binary,omitempty" json:"binary,omitempty"`
+	Binaries    []string           `yaml:"binaries,omitempty" json:"binaries,omitempty"`
+	BinaryMatch string             `yaml:"binary_match,omitempty" json:"binary_match,omitempty"`
+	Targets     []TargetRuleConfig `yaml:"targets" json:"targets"`
 }
 
 type VFSRuleConfig struct {
@@ -174,6 +187,19 @@ type VFSRule struct {
 type ExemptComm struct {
 	Comm [TaskCommLenBPF]byte
 	Len  uint32
+}
+
+// 与 bpf/tty_rec.h 中 struct exec_exemption 严格对齐 (168 bytes)
+type ExecExemption struct {
+	CallerPath  [MaxArgLen]byte
+	Target      [MaxArgLen]byte
+	Binary      [MaxBinLen]byte
+	CallerLen   uint16
+	TargetLen   uint16
+	BinaryLen   uint8
+	BinaryMatch uint8
+	TargetMode  uint8
+	Pad         uint8
 }
 
 func BoolOrDefault(v *bool, def bool) bool {
@@ -672,4 +698,100 @@ func CompileVFSRules(cfg *RuleConfig) ([]VFSRule, []ExemptComm, []string) {
 	}
 
 	return vfsRules, exempts, warnings
+}
+
+// CompileExecExemptions 将 YAML 中的命令级受控豁免（调用方 exe_file + 命令 + 目标）编译为内核结构体
+func CompileExecExemptions(cfg *RuleConfig) ([]ExecExemption, []string) {
+	var (
+		exempts  []ExecExemption
+		warnings []string
+	)
+	if cfg == nil {
+		return nil, nil
+	}
+
+	for _, ex := range cfg.ExecExemptions {
+		if !ex.Enabled {
+			continue
+		}
+		caller := strings.TrimSpace(ex.CallerPath)
+		if caller == "" || !strings.HasPrefix(caller, "/") {
+			warnings = append(warnings, fmt.Sprintf("exec_exemption %q caller_path %q must be an absolute path, skipping", ex.ID, ex.CallerPath))
+			continue
+		}
+		caller = path.Clean(caller)
+		if len(caller) >= MaxArgLen {
+			warnings = append(warnings, fmt.Sprintf("exec_exemption %q caller_path %q too long (>=%d), skipping", ex.ID, caller, MaxArgLen))
+			continue
+		}
+
+		var binRaw []string
+		if strings.TrimSpace(ex.Binary) != "" {
+			binRaw = append(binRaw, ex.Binary)
+		}
+		binRaw = append(binRaw, ex.Binaries...)
+
+		seenBin := make(map[string]struct{}, len(binRaw))
+		type binSpec struct {
+			name string
+			mode uint8
+		}
+		var bins []binSpec
+		for _, raw := range binRaw {
+			bname, bmode := ParseBinaryPattern(raw, ex.BinaryMatch)
+			if bname == "" {
+				continue
+			}
+			if len(bname) >= MaxBinLen {
+				warnings = append(warnings, fmt.Sprintf("exec_exemption %q binary %q too long (>=%d), skipping", ex.ID, bname, MaxBinLen))
+				continue
+			}
+			key := fmt.Sprintf("%d:%s", bmode, bname)
+			if _, dup := seenBin[key]; dup {
+				continue
+			}
+			seenBin[key] = struct{}{}
+			bins = append(bins, binSpec{name: bname, mode: bmode})
+		}
+		if len(bins) == 0 {
+			warnings = append(warnings, fmt.Sprintf("exec_exemption %q has no valid binaries, skipping", ex.ID))
+			continue
+		}
+
+		validTargets := 0
+		for _, t := range ex.Targets {
+			rawMode := ParseTargetMatchMode(t.MatchMode, strings.TrimSpace(t.Path))
+			norm := NormalizeRulePath(t.Path, rawMode)
+			if norm == "" {
+				continue
+			}
+			if len(norm) >= MaxArgLen {
+				warnings = append(warnings, fmt.Sprintf("exec_exemption %q target %q too long (>=%d), skipping", ex.ID, norm, MaxArgLen))
+				continue
+			}
+			mode := ParseTargetMatchMode(t.MatchMode, norm)
+			validTargets++
+			for _, b := range bins {
+				if len(exempts) >= MaxExecExemptions {
+					warnings = append(warnings, fmt.Sprintf("reached max exec exemptions (%d), skipping %s/%s:%s", MaxExecExemptions, ex.ID, b.name, norm))
+					return exempts, warnings
+				}
+				var item ExecExemption
+				copy(item.CallerPath[:], caller)
+				copy(item.Target[:], norm)
+				copy(item.Binary[:], b.name)
+				item.CallerLen = uint16(len(caller))
+				item.TargetLen = uint16(len(norm))
+				item.BinaryLen = uint8(len(b.name))
+				item.BinaryMatch = b.mode
+				item.TargetMode = mode
+				exempts = append(exempts, item)
+			}
+		}
+		if validTargets == 0 {
+			warnings = append(warnings, fmt.Sprintf("exec_exemption %q has no valid targets, skipping", ex.ID))
+		}
+	}
+
+	return exempts, warnings
 }

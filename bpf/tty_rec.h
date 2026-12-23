@@ -19,6 +19,7 @@
 #define MAX_TARGETS_PER_RULE 16     // 单条内核命令规则最多关联 16 条目标路径（超限时 Go 侧自动拆分）
 #define MAX_VFS_RULES        32     // 每套规则槽最多支持 32 条 BPF LSM VFS 对象防护规则
 #define MAX_EXEMPT_COMMS     16     // 每套规则槽最多支持 16 个 VFS 防护豁免进程名
+#define MAX_EXEC_EXEMPTIONS  16     // 每套规则槽最多支持 16 条命令级受控豁免（调用方 exe + 命令 + 目标）
 #define TASK_COMM_LEN_BPF    16
 #define RULE_BANKS           2      // 双缓冲规则槽，实现 SIGHUP 原子无撕裂热更新
 
@@ -150,6 +151,20 @@ struct vfs_rule {
 struct exempt_comm {
     char  comm[TASK_COMM_LEN_BPF];  // 0..15: task->comm
     __u32 len;                      // 16..19: 有效长度（0 表示空槽）
+};
+
+// 命令级受控豁免（存放在 exec_exemptions_map，总大小 168 字节，无隐式填充）
+// 必须同时匹配调用方真实可执行文件绝对路径 (mm->exe_file)、目标命令与单个目标参数
+struct exec_exemption {
+    char  caller_path[MAX_ARG_LEN]; // 0..63: 调用方可执行文件绝对路径（如 "/usr/bin/dpkg"）
+    char  target[MAX_ARG_LEN];      // 64..127: 豁免的目标路径（已规范化）
+    char  binary[MAX_BIN_LEN];      // 128..159: 目标命令 basename 或前缀（如 "rm"）
+    __u16 caller_len;               // 160..161: caller_path 有效长度（0 表示空槽）
+    __u16 target_len;               // 162..163: target 有效长度
+    __u8  binary_len;               // 164: binary 有效长度
+    __u8  binary_match;             // 165: enum binary_match_mode
+    __u8  target_mode;              // 166: enum target_match_mode
+    __u8  pad;                      // 167
 };
 
 // sys_enter_execve -> lsm/bprm_check_security 协同裁决记录（总大小 136 字节）

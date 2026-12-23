@@ -184,6 +184,18 @@ command_rules:
     action: "ALERT"
     severity: "MEDIUM"
 
+# 3.1 命令级受控豁免（同时严格校验调用方真实可执行文件路径 mm->exe_file、目标命令及单个目标参数；
+# 仅豁免命中的单个参数，同命令行夹带其他受保护路径仍会被拦截）
+exec_exemptions:
+  - id: "EXEMPT-DPKG-001"
+    name: "允许 dpkg 清理临时解包目录"
+    enabled: true
+    caller_path: "/usr/bin/dpkg"
+    binary: "rm"
+    targets:
+      - path: "/var/lib/dpkg/tmp.ci"
+        match_mode: "exact"
+
 # 4. BPF LSM VFS 内核对象级防绕过规则（仅在 BPF LSM 激活时生效，支持 SIGHUP 原子热更新）
 # 直接拦截任何语言/脚本/重定向/改名二进制对受保护文件、目录和块设备的破坏操作：
 #   - ops: "write"（file_open 写打开）| "unlink"（unlink/rmdir 删除）| "rename"（mv 移走或覆写）

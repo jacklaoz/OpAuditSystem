@@ -977,6 +977,8 @@ func (s *Server) handleGetRules(c *gin.Context) {
 	}
 	cmdRules, targetRules, w1 := rules.CompileRules(cfg)
 	vfsRules, exempts, w2 := rules.CompileVFSRules(cfg)
+	execExempts, w3 := rules.CompileExecExemptions(cfg)
+	warnings := append(append(w1, w2...), w3...)
 
 	c.JSON(http.StatusOK, gin.H{
 		"rules_path":     s.opts.RulesPath,
@@ -984,15 +986,17 @@ func (s *Server) handleGetRules(c *gin.Context) {
 		"raw_yaml":       string(rawBytes),
 		"config":         cfg,
 		"summary": gin.H{
-			"cmd_slots":        len(cmdRules),
-			"max_cmd_slots":    rules.MaxCmdRules,
-			"target_slots":     len(targetRules),
-			"max_target_slots": rules.MaxTargetRules,
-			"vfs_slots":        len(vfsRules),
-			"max_vfs_slots":    rules.MaxVFSRules,
-			"exempt_slots":     len(exempts),
-			"max_exempt_slots": rules.MaxExemptComms,
-			"compile_warnings": append(w1, w2...),
+			"cmd_slots":              len(cmdRules),
+			"max_cmd_slots":          rules.MaxCmdRules,
+			"target_slots":           len(targetRules),
+			"max_target_slots":       rules.MaxTargetRules,
+			"exec_exempt_slots":      len(execExempts),
+			"max_exec_exempt_slots":  rules.MaxExecExemptions,
+			"vfs_slots":              len(vfsRules),
+			"max_vfs_slots":          rules.MaxVFSRules,
+			"exempt_slots":           len(exempts),
+			"max_exempt_slots":       rules.MaxExemptComms,
+			"compile_warnings":       warnings,
 		},
 		"engine": s.engineStatus(),
 	})
@@ -1035,7 +1039,8 @@ func (s *Server) handleUpdateRules(c *gin.Context) {
 
 	cmdRules, targetRules, w1 := rules.CompileRules(cfg)
 	vfsRules, exempts, w2 := rules.CompileVFSRules(cfg)
-	warnings := append(w1, w2...)
+	execExempts, w3 := rules.CompileExecExemptions(cfg)
+	warnings := append(append(w1, w2...), w3...)
 
 	s.rulesMu.Lock()
 	tmpPath := s.opts.RulesPath + ".tmp"
@@ -1075,8 +1080,8 @@ func (s *Server) handleUpdateRules(c *gin.Context) {
 	}
 
 	s.opts.Store.RecordOpLog(u.ID, u.Username, u.Role, "RULE_UPDATE", s.opts.RulesPath,
-		fmt.Sprintf("发布策略 v%d (cmd=%d target=%d vfs=%d exempt=%d local_reloaded=%v)",
-			policyVer, len(cmdRules), len(targetRules), len(vfsRules), len(exempts), reloadedInKernel),
+		fmt.Sprintf("发布策略 v%d (cmd=%d target=%d exec_exempt=%d vfs=%d exempt=%d local_reloaded=%v)",
+			policyVer, len(cmdRules), len(targetRules), len(execExempts), len(vfsRules), len(exempts), reloadedInKernel),
 		c.ClientIP(), "success")
 
 	c.JSON(http.StatusOK, gin.H{
@@ -1085,10 +1090,11 @@ func (s *Server) handleUpdateRules(c *gin.Context) {
 		"reloaded_in_kernel": reloadedInKernel,
 		"warnings":           warnings,
 		"summary": gin.H{
-			"cmd_slots":    len(cmdRules),
-			"target_slots": len(targetRules),
-			"vfs_slots":    len(vfsRules),
-			"exempt_slots": len(exempts),
+			"cmd_slots":         len(cmdRules),
+			"target_slots":      len(targetRules),
+			"exec_exempt_slots": len(execExempts),
+			"vfs_slots":         len(vfsRules),
+			"exempt_slots":      len(exempts),
 		},
 	})
 }

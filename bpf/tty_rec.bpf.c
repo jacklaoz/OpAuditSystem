@@ -73,6 +73,14 @@ struct {
     __type(value, struct exempt_comm);
 } exempt_comms_map SEC(".maps");
 
+// 命令级受控豁免表 (双缓冲: bank 0 = [0..15], bank 1 = [16..31])
+struct {
+    __uint(type, BPF_MAP_TYPE_ARRAY);
+    __uint(max_entries, RULE_BANKS * MAX_EXEC_EXEMPTIONS);
+    __type(key, __u32);
+    __type(value, struct exec_exemption);
+} exec_exemptions_map SEC(".maps");
+
 // sys_enter_execve/execveat -> lsm/bprm_check_security 协同裁决表 (key = pid_tgid)
 struct {
     __uint(type, BPF_MAP_TYPE_LRU_HASH);
@@ -95,6 +103,7 @@ struct exec_scratch {
     char  matched_rule_id[MAX_RULE_ID_LEN];
     char  norm_targets[MAX_ARGS_CHECK][MAX_ARG_LEN];
     char  dd_of_target[MAX_ARG_LEN];
+    char  caller_exe[MAX_JOINED_PATH];
     struct pending_exec_verdict pending_verdict;
     __u8  seg_pos[16];
     __u32 norm_out_len;
@@ -104,12 +113,16 @@ struct exec_scratch {
     __u32 norm_seg_len;
     __u32 norm_dots;
     __u32 cwd_len;
+    __u32 bin_len;
+    __u32 caller_exe_len;
     __u32 seen_flags;
     __u32 num_norm_targets;
-    __u8  cwd_resolved;       // 0=未解析, 1=成功, 2=超深/超长放弃
+    __u8  cwd_resolved;        // 0=未解析, 1=成功, 2=超深/超长放弃
+    __u8  caller_exe_resolved; // 0=未解析, 1=成功, 2=超深/超长/无 exe_file
     __u8  has_dd_of;
-    __u8  best_action;        // ACTION_NONE / ACTION_ALERT / ACTION_KILL
+    __u8  best_action;         // ACTION_NONE / ACTION_ALERT / ACTION_KILL
     __u8  best_severity;
+    __u8  pad_ex[3];
 };
 
 struct {
@@ -886,14 +899,219 @@ __noinline __u32 match_single_target_rule(__u32 target_idx, __u32 norm_idx, __u3
     return 0;
 }
 
+// 复用 sc->cwd_segs 解析调用方 task->mm->exe_file 的真实绝对路径（仅在 argv 解析完成后调用）
+__noinline __u32 resolve_caller_exe(void)
+{
+    __u32 zero = 0;
+    struct exec_scratch *sc = bpf_map_lookup_elem(&exec_scratch_map, &zero);
+    if (!sc)
+        return 0;
+
+    if (sc->caller_exe_resolved != 0)
+        return sc->caller_exe_resolved == 1 ? 1 : 0;
+
+    struct task_struct *task = (struct task_struct *)bpf_get_current_task();
+    struct file *exe = BPF_CORE_READ(task, mm, exe_file);
+    if (!exe) {
+        sc->caller_exe_resolved = 2;
+        return 0;
+    }
+
+    struct dentry *dentry = BPF_CORE_READ(exe, f_path.dentry);
+    struct vfsmount *vfsmnt = BPF_CORE_READ(exe, f_path.mnt);
+    struct dentry *root_dentry = BPF_CORE_READ(task, fs, root.dentry);
+    struct vfsmount *root_mnt = BPF_CORE_READ(task, fs, root.mnt);
+    if (!dentry || !vfsmnt) {
+        sc->caller_exe_resolved = 2;
+        return 0;
+    }
+
+    __u32 depth = 0;
+    bool reached_root = false;
+    __u64 mnt_off = bpf_core_field_offset(struct mount, mnt);
+
+    for (__u32 step = 0; step < MAX_CWD_DEPTH + 4; step++) {
+        if (!dentry || !vfsmnt)
+            break;
+        if (dentry == root_dentry && vfsmnt == root_mnt) {
+            reached_root = true;
+            break;
+        }
+
+        struct dentry *mnt_root = BPF_CORE_READ(vfsmnt, mnt_root);
+        struct dentry *d_parent = BPF_CORE_READ(dentry, d_parent);
+
+        if (dentry == mnt_root || dentry == d_parent) {
+            struct mount *mnt = (struct mount *)((const char *)vfsmnt - mnt_off);
+            struct mount *mnt_parent = BPF_CORE_READ(mnt, mnt_parent);
+            if (!mnt_parent || mnt_parent == mnt) {
+                reached_root = true;
+                break;
+            }
+            dentry = BPF_CORE_READ(mnt, mnt_mountpoint);
+            vfsmnt = (struct vfsmount *)((const char *)mnt_parent + mnt_off);
+            continue;
+        }
+
+        if (depth >= MAX_CWD_DEPTH)
+            break;
+
+        const unsigned char *name_ptr = BPF_CORE_READ(dentry, d_name.name);
+        if (!name_ptr)
+            break;
+
+        long n = bpf_probe_read_kernel_str(sc->cwd_segs[depth], MAX_CWD_SEG_LEN, name_ptr);
+        if (n <= 1)
+            break;
+
+        depth++;
+        dentry = d_parent;
+    }
+
+    if (!reached_root || depth == 0) {
+        sc->caller_exe_resolved = 2;
+        return 0;
+    }
+
+    __u32 pos = 0;
+    for (__u32 i = 0; i < MAX_CWD_DEPTH; i++) {
+        if (i >= depth)
+            break;
+        __u32 seg_idx = depth - 1 - i;
+        if (seg_idx >= MAX_CWD_DEPTH)
+            break;
+
+        if (pos >= MAX_ARG_LEN) {
+            sc->caller_exe_resolved = 2;
+            return 0;
+        }
+        sc->caller_exe[pos++] = '/';
+
+        // pos <= MAX_ARG_LEN (64), MAX_CWD_SEG_LEN = 32 -> 64 + 32 = 96 < MAX_JOINED_PATH (128)
+        if (pos > MAX_ARG_LEN) {
+            sc->caller_exe_resolved = 2;
+            return 0;
+        }
+        long n = bpf_probe_read_kernel_str(&sc->caller_exe[pos], MAX_CWD_SEG_LEN, sc->cwd_segs[seg_idx]);
+        if (n <= 1) {
+            sc->caller_exe_resolved = 2;
+            return 0;
+        }
+        pos += (__u32)(n - 1);
+        if (pos >= MAX_ARG_LEN) {
+            sc->caller_exe_resolved = 2;
+            return 0;
+        }
+    }
+
+    if (pos >= MAX_ARG_LEN) {
+        sc->caller_exe_resolved = 2;
+        return 0;
+    }
+    sc->caller_exe[pos] = '\0';
+    sc->caller_exe_len = pos;
+    sc->caller_exe_resolved = 1;
+    return 1;
+}
+
+__noinline __u32 match_one_exec_exemption(__u32 idx, __u32 norm_idx, __u32 use_dd_of)
+{
+    __u32 zero = 0;
+    struct exec_scratch *sc = bpf_map_lookup_elem(&exec_scratch_map, &zero);
+    if (!sc || idx >= RULE_BANKS * MAX_EXEC_EXEMPTIONS)
+        return 0;
+
+    struct exec_exemption *ex = bpf_map_lookup_elem(&exec_exemptions_map, &idx);
+    if (!ex || ex->caller_len == 0 || ex->binary_len == 0 || ex->target_len == 0)
+        return 0;
+
+    // 1. 严格匹配调用方真实可执行文件路径（防 prctl 伪造 comm 或同名脚本绕过）
+    __u32 clen = ex->caller_len;
+    if (clen >= MAX_ARG_LEN || sc->caller_exe_len != clen)
+        return 0;
+    for (__u32 j = 0; j < MAX_ARG_LEN - 1; j++) {
+        if (j >= clen)
+            break;
+        if (sc->caller_exe[j] != ex->caller_path[j])
+            return 0;
+    }
+    if (sc->caller_exe[clen] != '\0')
+        return 0;
+
+    // 2. 匹配目标命令 basename
+    __u32 blen = ex->binary_len;
+    if (blen >= MAX_BIN_LEN)
+        return 0;
+    if (ex->binary_match == BIN_MATCH_EXACT && sc->bin_len != blen)
+        return 0;
+    if (ex->binary_match == BIN_MATCH_PREFIX && sc->bin_len < blen)
+        return 0;
+    for (__u32 j = 0; j < MAX_BIN_LEN - 1; j++) {
+        if (j >= blen)
+            break;
+        if (sc->bin_name[j] != ex->binary[j])
+            return 0;
+    }
+
+    // 3. 严格匹配当前单个目标参数（exact 模式不允许 /* 通配；禁止同命令行夹带其他目标）
+    char *arg;
+    if (use_dd_of) {
+        arg = sc->dd_of_target;
+    } else {
+        if (norm_idx >= MAX_ARGS_CHECK)
+            return 0;
+        arg = sc->norm_targets[norm_idx];
+    }
+
+    __u32 tlen = ex->target_len;
+    if (tlen >= MAX_ARG_LEN)
+        return 0;
+    for (__u32 j = 0; j < MAX_ARG_LEN - 1; j++) {
+        if (j >= tlen)
+            break;
+        if (arg[j] != ex->target[j])
+            return 0;
+    }
+
+    if (ex->target_mode == TARGET_MATCH_RAW_PREFIX)
+        return 1;
+    if (tlen == 1 && ex->target[0] == '/') {
+        if (ex->target_mode == TARGET_MATCH_EXACT)
+            return arg[1] == '\0' ? 1 : 0;
+        return 1;
+    }
+
+    char next_ch = arg[tlen];
+    if (ex->target_mode == TARGET_MATCH_EXACT)
+        return next_ch == '\0' ? 1 : 0;
+    return (next_ch == '\0' || next_ch == '/') ? 1 : 0;
+}
+
+__noinline __u32 is_exec_target_exempted(__u32 bank, __u32 norm_idx, __u32 use_dd_of)
+{
+    if (!resolve_caller_exe())
+        return 0;
+
+    __u32 base = (bank & 1U) * MAX_EXEC_EXEMPTIONS;
+    for (__u32 i = 0; i < MAX_EXEC_EXEMPTIONS; i++) {
+        if (match_one_exec_exemption(base + i, norm_idx, use_dd_of))
+            return 1;
+    }
+    return 0;
+}
+
 __noinline __u32 check_targets_for_one_arg(__u32 t_base, __u32 target_start, __u32 cnt, __u32 norm_idx, __u32 use_dd_of)
 {
+    __u32 bank = t_base ? 1U : 0U;
     for (__u32 t = 0; t < MAX_TARGETS_PER_RULE; t++) {
         if (t >= cnt)
             break;
         __u32 tidx = t_base + target_start + t;
-        if (match_single_target_rule(tidx, norm_idx, use_dd_of))
+        if (match_single_target_rule(tidx, norm_idx, use_dd_of)) {
+            if (is_exec_target_exempted(bank, norm_idx, use_dd_of))
+                return 0;
             return 1;
+        }
     }
     return 0;
 }
@@ -1020,9 +1238,12 @@ static __always_inline int handle_exec(const char *filename, const char *const *
     if (matched_mask == 0)
         return 0;
 
-    sc->cwd_resolved       = 0;
-    sc->cwd_len            = 0;
-    sc->seen_flags         = 0;
+    sc->cwd_resolved        = 0;
+    sc->caller_exe_resolved = 0;
+    sc->cwd_len             = 0;
+    sc->bin_len             = bin_len;
+    sc->caller_exe_len      = 0;
+    sc->seen_flags          = 0;
     sc->num_norm_targets   = 0;
     sc->has_dd_of          = 0;
     sc->best_action        = ACTION_NONE;

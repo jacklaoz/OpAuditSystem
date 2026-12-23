@@ -36,6 +36,16 @@ command_rules:
     targets:
       - path: /etc
         match_mode: path_prefix
+  - id: CMD_RM_VAR
+    name: Block rm -rf /var
+    enabled: true
+    binary: rm
+    require_recursive_flag: true
+    action: kill
+    severity: high
+    targets:
+      - path: /var
+        match_mode: path_prefix
   - id: CMD_DD_DISK
     name: Block dd overwrite disk
     enabled: true
@@ -52,6 +62,15 @@ command_rules:
     binary: chmod
     action: alert
     severity: medium
+exec_exemptions:
+  - id: EXEMPT_DPKG_TMP_CI
+    name: Allow dpkg cleanup tmp.ci
+    enabled: true
+    caller_path: /usr/bin/dpkg
+    binary: rm
+    targets:
+      - path: /var/lib/dpkg/tmp.ci
+        match_mode: exact
 vfs_rules:
   - id: VFS_SHADOW_PROTECT
     name: Protect shadow & master.passwd
@@ -104,6 +123,49 @@ func TestRuleMatcherExecVFSAndCommandLine(t *testing.T) {
 	// 5. 白名单进程 exempt_comms 必须放行
 	if _, ok := m.EvaluateVFS(rules.VFSOpWrite, "/etc/master.passwd", "trusted_backup", SourceBSDAuditPipe); ok {
 		t.Fatalf("exempt_comm trusted_backup should be skipped")
+	}
+
+	// 6. 命令级受控豁免：仅 /usr/bin/dpkg 对 /var/lib/dpkg/tmp.ci 执行 rm 时放行
+	if hit, ok := m.EvaluateExecWithCaller("/usr/bin/rm", []string{"rm", "-rf", "/var/lib/dpkg/tmp.ci"}, "/", "dpkg", "/usr/bin/dpkg", SourceLSMExec); ok {
+		t.Fatalf("expected dpkg cleanup of /var/lib/dpkg/tmp.ci to be exempted, got hit=%+v", hit)
+	}
+	if hit, ok := m.EvaluateExecWithCaller("/usr/bin/rm", []string{"rm", "-rf", "tmp.ci"}, "/var/lib/dpkg", "dpkg", "/usr/bin/dpkg", SourceLSMExec); ok {
+		t.Fatalf("expected relative dpkg cleanup of tmp.ci to be exempted, got hit=%+v", hit)
+	}
+	// 非 /usr/bin/dpkg 调用（含同名伪造路径）必须拦截
+	if hit, ok := m.EvaluateExecWithCaller("/usr/bin/rm", []string{"rm", "-rf", "/var/lib/dpkg/tmp.ci"}, "/", "dpkg", "/tmp/dpkg", SourceLSMExec); !ok || hit.RuleID != "CMD_RM_VAR" {
+		t.Fatalf("expected spoofed /tmp/dpkg caller to be blocked, got ok=%v hit=%+v", ok, hit)
+	}
+	// 夹带其他受保护路径必须拦截
+	if hit, ok := m.EvaluateExecWithCaller("/usr/bin/rm", []string{"rm", "-rf", "/var/lib/dpkg/tmp.ci", "/var/log"}, "/", "dpkg", "/usr/bin/dpkg", SourceLSMExec); !ok || hit.RuleID != "CMD_RM_VAR" || hit.Target != "/var/log" {
+		t.Fatalf("expected piggybacked /var/log to be blocked, got ok=%v hit=%+v", ok, hit)
+	}
+	// exact 豁免不应放行子路径、通配符或路径穿越
+	for _, badArg := range []string{"/var/lib/dpkg/tmp.ci/sub", "/var/lib/dpkg/tmp.ci/*", "/var/lib/dpkg/tmp.ci/../../etc"} {
+		if hit, ok := m.EvaluateExecWithCaller("/usr/bin/rm", []string{"rm", "-rf", badArg}, "/", "dpkg", "/usr/bin/dpkg", SourceLSMExec); !ok || hit.Action != rules.ActionKill {
+			t.Fatalf("expected %q to stay blocked, got ok=%v hit=%+v", badArg, ok, hit)
+		}
+	}
+	// 缺少目标或非绝对 caller_path 的豁免配置应告警并跳过
+	badCfg, err := rules.ParseConfigYAML([]byte(`
+exec_exemptions:
+  - id: BAD_REL
+    enabled: true
+    caller_path: dpkg
+    binary: rm
+    targets: [{ path: /var/lib/dpkg/tmp.ci, match_mode: exact }]
+  - id: BAD_EMPTY
+    enabled: true
+    caller_path: /usr/bin/dpkg
+    binary: rm
+    targets: []
+`))
+	if err != nil {
+		t.Fatalf("ParseConfigYAML badCfg: %v", err)
+	}
+	badCompiled, badWarnings := rules.CompileExecExemptions(badCfg)
+	if len(badCompiled) != 0 || len(badWarnings) != 2 {
+		t.Fatalf("expected 0 compiled and 2 warnings, got compiled=%d warnings=%v", len(badCompiled), badWarnings)
 	}
 }
 

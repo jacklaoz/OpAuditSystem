@@ -37,6 +37,9 @@ func TestStructSizesMatchBPF(t *testing.T) {
 	if got := unsafe.Sizeof(rules.ExemptComm{}); got != 20 {
 		t.Fatalf("ExemptComm size = %d, want 20", got)
 	}
+	if got := unsafe.Sizeof(rules.ExecExemption{}); got != 168 {
+		t.Fatalf("ExecExemption size = %d, want 168", got)
+	}
 
 	spec, err := loadBpf()
 	if err != nil {
@@ -61,6 +64,7 @@ func TestStructSizesMatchBPF(t *testing.T) {
 	checkMap("target_rules_map", 2*rules.MaxTargetRules, uint32(unsafe.Sizeof(rules.TargetRule{})))
 	checkMap("vfs_rules_map", 2*rules.MaxVFSRules, uint32(unsafe.Sizeof(rules.VFSRule{})))
 	checkMap("exempt_comms_map", 2*rules.MaxExemptComms, uint32(unsafe.Sizeof(rules.ExemptComm{})))
+	checkMap("exec_exemptions_map", 2*rules.MaxExecExemptions, uint32(unsafe.Sizeof(rules.ExecExemption{})))
 
 	wantLSMProgs := map[string]string{
 		"lsm_bprm_check":   "bprm_check_security",
@@ -141,9 +145,13 @@ func TestLoadAndCompileDefaultRulesYAML(t *testing.T) {
 	if len(w2) != 0 {
 		t.Fatalf("unexpected vfs warnings: %v", w2)
 	}
-	if len(cmdRules) == 0 || len(targetRules) == 0 || len(vfsRules) == 0 || len(exempts) == 0 {
-		t.Fatalf("expected non-empty compiled rules, got cmd=%d target=%d vfs=%d exempt=%d",
-			len(cmdRules), len(targetRules), len(vfsRules), len(exempts))
+	execExempts, w3 := rules.CompileExecExemptions(cfg)
+	if len(w3) != 0 {
+		t.Fatalf("unexpected exec exemption warnings: %v", w3)
+	}
+	if len(cmdRules) == 0 || len(targetRules) == 0 || len(vfsRules) == 0 || len(exempts) == 0 || len(execExempts) == 0 {
+		t.Fatalf("expected non-empty compiled rules, got cmd=%d target=%d vfs=%d exempt=%d exec_exempt=%d",
+			len(cmdRules), len(targetRules), len(vfsRules), len(exempts), len(execExempts))
 	}
 }
 

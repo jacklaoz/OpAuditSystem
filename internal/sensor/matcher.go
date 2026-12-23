@@ -12,6 +12,7 @@ import (
 type compiledRuleSet struct {
 	cmdRules         []rules.CmdRule
 	targetRules      []rules.TargetRule
+	execExemptions   []rules.ExecExemption
 	vfsRules         []rules.VFSRule
 	exemptSet        map[string]struct{}
 	recordingEnabled bool
@@ -38,6 +39,7 @@ func (m *RuleMatcher) Update(cfg *rules.RuleConfig) {
 		return
 	}
 	cmdRules, targetRules, _ := rules.CompileRules(cfg)
+	execExemptions, _ := rules.CompileExecExemptions(cfg)
 	vfsRules, exemptList, _ := rules.CompileVFSRules(cfg)
 
 	exempt := make(map[string]struct{}, len(exemptList))
@@ -51,6 +53,7 @@ func (m *RuleMatcher) Update(cfg *rules.RuleConfig) {
 	rs := &compiledRuleSet{
 		cmdRules:         cmdRules,
 		targetRules:      targetRules,
+		execExemptions:   execExemptions,
 		vfsRules:         vfsRules,
 		exemptSet:        exempt,
 		recordingEnabled: rules.BoolOrDefault(cfg.Recording.Enabled, true),
@@ -146,8 +149,62 @@ func matchTargetRule(rawArg, cwd string, tr rules.TargetRule) bool {
 	}
 }
 
+func matchExecExemption(callerExe, binName, rawArg, cwd string, ex rules.ExecExemption) bool {
+	if callerExe == "" || ex.CallerLen == 0 || ex.BinaryLen == 0 || ex.TargetLen == 0 {
+		return false
+	}
+	callerPat := cBytesString(ex.CallerPath[:])
+	if path.Clean(callerExe) != callerPat {
+		return false
+	}
+	binPat := cBytesString(ex.Binary[:])
+	if ex.BinaryMatch == rules.BinMatchPrefix {
+		if !strings.HasPrefix(binName, binPat) {
+			return false
+		}
+	} else if binName != binPat {
+		return false
+	}
+	targetPat := cBytesString(ex.Target[:])
+	switch ex.TargetMode {
+	case rules.TargetMatchRawPrefix:
+		cleaned := rawArg
+		for strings.Contains(cleaned, "//") {
+			cleaned = strings.ReplaceAll(cleaned, "//", "/")
+		}
+		return strings.HasPrefix(cleaned, targetPat)
+	case rules.TargetMatchExact:
+		return normalizeTargetPath(rawArg, cwd) == targetPat
+	case rules.TargetMatchPathPrefix:
+		norm := normalizeTargetPath(rawArg, cwd)
+		if targetPat == "/" {
+			return norm == "/" || strings.HasPrefix(norm, "/")
+		}
+		return norm == targetPat || strings.HasPrefix(norm, targetPat+"/")
+	default:
+		return normalizeTargetPath(rawArg, cwd) == targetPat
+	}
+}
+
+func isExecTargetExempted(rs *compiledRuleSet, callerExe, binName, rawArg, cwd string) bool {
+	if callerExe == "" || len(rs.execExemptions) == 0 {
+		return false
+	}
+	for _, ex := range rs.execExemptions {
+		if matchExecExemption(callerExe, binName, rawArg, cwd, ex) {
+			return true
+		}
+	}
+	return false
+}
+
 // EvaluateExec 根据编译后的 rules.yaml 评估一次 execve(binPath, argv)
 func (m *RuleMatcher) EvaluateExec(binPath string, argv []string, cwd, comm string, source uint8) (CmdPayload, bool) {
+	return m.EvaluateExecWithCaller(binPath, argv, cwd, comm, "", source)
+}
+
+// EvaluateExecWithCaller 与 EvaluateExec 相同，并支持基于调用方可执行文件绝对路径的 exec_exemptions 豁免
+func (m *RuleMatcher) EvaluateExecWithCaller(binPath string, argv []string, cwd, comm, callerExe string, source uint8) (CmdPayload, bool) {
 	if m == nil {
 		return CmdPayload{}, false
 	}
@@ -261,6 +318,9 @@ func (m *RuleMatcher) EvaluateExec(binPath string, argv []string, cwd, comm stri
 			for _, cand := range candidates {
 				for _, tr := range rs.targetRules[start:end] {
 					if matchTargetRule(cand, cwd, tr) {
+						if isExecTargetExempted(rs, callerExe, binBase, cand, cwd) {
+							break
+						}
 						hitTarget = cand
 						foundTarget = true
 						break

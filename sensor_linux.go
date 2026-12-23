@@ -26,6 +26,7 @@ type RuleSyncer struct {
 	targetMap      *ebpf.Map
 	vfsMap         *ebpf.Map
 	exemptMap      *ebpf.Map
+	execExemptMap  *ebpf.Map
 	cfgMap         *ebpf.Map
 	lsmExecActive  bool
 	lsmVFSAttached bool
@@ -36,12 +37,13 @@ type RuleSyncer struct {
 	lastLSMScope   string
 }
 
-func NewRuleSyncer(cmdMap, targetMap, vfsMap, exemptMap, cfgMap *ebpf.Map, lsmExecActive, lsmVFSAttached bool) *RuleSyncer {
+func NewRuleSyncer(cmdMap, targetMap, vfsMap, exemptMap, execExemptMap, cfgMap *ebpf.Map, lsmExecActive, lsmVFSAttached bool) *RuleSyncer {
 	return &RuleSyncer{
 		cmdMap:         cmdMap,
 		targetMap:      targetMap,
 		vfsMap:         vfsMap,
 		exemptMap:      exemptMap,
+		execExemptMap:  execExemptMap,
 		cfgMap:         cfgMap,
 		lsmExecActive:  lsmExecActive,
 		lsmVFSAttached: lsmVFSAttached,
@@ -55,7 +57,9 @@ func (rs *RuleSyncer) Sync(cfg *rules.RuleConfig) error {
 
 	cmdRules, targetRules, cmdWarnings := rules.CompileRules(cfg)
 	vfsRules, exempts, vfsWarnings := rules.CompileVFSRules(cfg)
-	for _, w := range append(cmdWarnings, vfsWarnings...) {
+	execExempts, execExemptWarnings := rules.CompileExecExemptions(cfg)
+	allWarnings := append(append(cmdWarnings, vfsWarnings...), execExemptWarnings...)
+	for _, w := range allWarnings {
 		log.Printf("[WARN] %s", w)
 	}
 
@@ -124,6 +128,23 @@ func (rs *RuleSyncer) Sync(cfg *rules.RuleConfig) error {
 		}
 	}
 
+	if rs.execExemptMap != nil {
+		eeBase := nextBank * rules.MaxExecExemptions
+		for i, ee := range execExempts {
+			key := eeBase + uint32(i)
+			if err := rs.execExemptMap.Put(key, &ee); err != nil {
+				return fmt.Errorf("put exec_exemption[%d]: %w", key, err)
+			}
+		}
+		var emptyExecExempt rules.ExecExemption
+		for i := len(execExempts); i < rules.MaxExecExemptions; i++ {
+			key := eeBase + uint32(i)
+			if err := rs.execExemptMap.Put(key, &emptyExecExempt); err != nil {
+				return fmt.Errorf("clear exec_exemption[%d]: %w", key, err)
+			}
+		}
+	}
+
 	recEnabled := uint32(0)
 	if rules.BoolOrDefault(cfg.Recording.Enabled, true) {
 		recEnabled = 1
@@ -155,8 +176,8 @@ func (rs *RuleSyncer) Sync(cfg *rules.RuleConfig) error {
 	rs.lastLSMVFSOn = lsmVFS == 1
 	rs.lastLSMScope = rules.LSMScopeString(lsmScope)
 
-	log.Printf("[RULES SYNCED] bank=%d cmd_rules=%d target_rules=%d vfs_rules=%d exempt_comms=%d recording=%v lsm_exec=%v lsm_vfs=%v scope=%s",
-		nextBank, len(cmdRules), len(targetRules), len(vfsRules), len(exempts),
+	log.Printf("[RULES SYNCED] bank=%d cmd_rules=%d target_rules=%d exec_exemptions=%d vfs_rules=%d exempt_comms=%d recording=%v lsm_exec=%v lsm_vfs=%v scope=%s",
+		nextBank, len(cmdRules), len(targetRules), len(execExempts), len(vfsRules), len(exempts),
 		rs.lastRecEnabled, rs.lsmExecActive, rs.lastLSMVFSOn, rs.lastLSMScope)
 	return nil
 }
@@ -340,6 +361,7 @@ func (s *LinuxEBPFSensor) Start(ctx context.Context, cfg *rules.RuleConfig, onEv
 		coll.Maps["target_rules_map"],
 		coll.Maps["vfs_rules_map"],
 		coll.Maps["exempt_comms_map"],
+		coll.Maps["exec_exemptions_map"],
 		coll.Maps["runtime_cfg_map"],
 		lsmExecActive,
 		lsmVFSAttached,
