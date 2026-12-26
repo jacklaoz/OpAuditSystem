@@ -88,7 +88,13 @@ sh deploy/bsd/build-bsd-release.sh
 sudo bash deploy/install.sh              # Linux (systemd)
 sudo sh deploy/bsd/install-bsd.sh        # FreeBSD / OpenBSD / NetBSD (rc.d)
 
-# 5. 生成 BSD pf(4) 禁直连锚点与 sshd ForceCommand 配置片段
+# 5. 按需手动启停脚本与开机屏蔽（可选：禁用开机自启，临时手动启停）
+sudo systemctl mask op-audit-server.service op-audit-agent.service   # 屏蔽 systemd 开机自启（恢复用 unmask）
+./scripts/op-audit-ctl.sh start all      # 一键启动中心后台 + 本机 eBPF Agent（仅后台用 start server）
+./scripts/op-audit-ctl.sh status         # 查看进程、端口监听与开机屏蔽状态
+./scripts/op-audit-ctl.sh stop all       # 优雅停止（先停 Agent 卸载 BPF 钩子并归档，再停 Server）
+
+# 6. 生成 BSD pf(4) 禁直连锚点与 sshd ForceCommand 配置片段
 ./op-audit -mode print-bsd-setup -bastion-ips 10.0.0.10/32 -ssh-port 22
 ```
 

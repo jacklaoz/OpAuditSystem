@@ -66,6 +66,9 @@ sh deploy/bsd/build-bsd-release.sh       # Linux + FreeBSD/OpenBSD/NetBSD 6タ�
 ./op-audit -mode server -web-addr :8080 -ssh-gateway-addr :2222 -db ./audit.db -rules ./rules.yaml -records ./records
 sudo bash deploy/install.sh              # Linux インストーラー (systemd)
 sudo sh deploy/bsd/install-bsd.sh        # BSD インストーラー (rc.d)
+# 手動起動・停止スクリプトおよび自動起動マスク：
+sudo systemctl mask op-audit-server.service op-audit-agent.service
+./scripts/op-audit-ctl.sh start all      # または start server / status / logs server / stop all
 ```
 
 - **Web コンソール**：`http://<サーバーIP>:8080`（初期アカウント：`admin / Admin@123456`、`viewer / Viewer@123456`）

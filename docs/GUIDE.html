@@ -787,6 +787,7 @@ body .doc-footer {
 <li class="nav-item nav-l3" data-title="5.2 方式二：单机一体化模式（all-in-one）"><a href="#sec-5-2" data-target="sec-5-2" title="5.2 方式二：单机一体化模式（all-in-one）">5.2 方式二：单机一体化模式（all-in-one）</a></li>
 <li class="nav-item nav-l3" data-title="5.3 方式三：快速演示模式（免 root）"><a href="#sec-5-3" data-target="sec-5-3" title="5.3 方式三：快速演示模式（免 root）">5.3 方式三：快速演示模式（免 root）</a></li>
 <li class="nav-item nav-l3" data-title="5.4 标准安装目录与权限规划"><a href="#sec-5-4" data-target="sec-5-4" title="5.4 标准安装目录与权限规划">5.4 标准安装目录与权限规划</a></li>
+<li class="nav-item nav-l3" data-title="5.5 方式四：按需手动启停脚本与开机屏蔽（非自启模式）"><a href="#sec-5-5" data-target="sec-5-5" title="5.5 方式四：按需手动启停脚本与开机屏蔽（非自启模式）">5.5 方式四：按需手动启停脚本与开机屏蔽（非自启模式）</a></li>
 <li class="nav-item nav-l2" data-title="6. 配置参考（命令行、配置文件与环境变量）"><a href="#sec-6" data-target="sec-6" title="6. 配置参考（命令行、配置文件与环境变量）">6. 配置参考（命令行、配置文件与环境变量）</a></li>
 <li class="nav-item nav-l3" data-title="6.1 配置文件格式与优先级"><a href="#sec-6-1" data-target="sec-6-1" title="6.1 配置文件格式与优先级">6.1 配置文件格式与优先级</a></li>
 <li class="nav-item nav-l3" data-title="6.2 全量运行时参数对照表"><a href="#sec-6-2" data-target="sec-6-2" title="6.2 全量运行时参数对照表">6.2 全量运行时参数对照表</a></li>
@@ -829,7 +830,7 @@ body .doc-footer {
       <header class="doc-hero">
         <div class="hero-kicker">
           <span class="pill">v3.0</span>
-          <span>更新日期：2026-12-18</span>
+          <span>更新日期：2026-12-26</span>
         </div>
         <h1>OpAudit 运维审计系统 — 使用、部署、配置与规则参考手册</h1>
         <p class="hero-sub">功能架构 · 编译构建 · 集群与 systemd 部署 · 配置参考 · rules.yaml 规则规范 · API 与故障排查</p>
@@ -840,7 +841,8 @@ body .doc-footer {
 - <strong>真正跨平台（服务端 + Agent 均原生支持 BSD）</strong>：
   - <strong>Linux</strong>：eBPF CO-RE + BPF LSM 同步 <code>-EPERM</code> 阻断 + VFS 对象防绕过 + <code>fentry</code> 终端录像 + <code>nftables</code> WireGuard 零信任隔离。
   - <strong>FreeBSD / OpenBSD / NetBSD</strong>：管理端原生跑在 BSD（零 Docker/Python/Redis，原生驱动 <code>if_wg(4)</code>/<code>wg(4)</code> + <code>pf(4)</code> 锚点与 <code>pfctl -ss</code> 流量审计）；Agent 端提供 <strong>L1（通用反向 SSH 隧道 + <code>ForceCommand</code> PTY 同步拦截 + <code>pf(4)</code> 防绕过）</strong> 与 <strong>L2（FreeBSD 原生 <code>/dev/auditpipe</code> OpenBSM + <code>snp(4)</code> 旁路录像）</strong>。
-- <strong>企业安全与治理完备</strong>：RFC 6238 TOTP MFA（防重放 + 8 组恢复码 + 离线 QR）、LDAP/AD、OIDC SSO、细粒度 RBAC（用户组 ↔ 时间窗与 SSH/SFTP 上传·下载·删除分离鉴权）、个人 SSH 公钥登录、多机批量命令熔断、SSH 密码/Ed25519 密钥验证后原子轮换、跨全站录像搜屏并精确到 <code>0.1s</code> 直跳回放高亮。</p>
+- <strong>企业安全与治理完备</strong>：RFC 6238 TOTP MFA（防重放 + 8 组恢复码 + 离线 QR）、LDAP/AD、OIDC SSO、细粒度 RBAC（用户组 ↔ 时间窗与 SSH/SFTP 上传·下载·删除分离鉴权）、个人 SSH 公钥登录、多机批量命令熔断、SSH 密码/Ed25519 密钥验证后原子轮换、跨全站录像搜屏并精确到 <code>0.1s</code> 直跳回放高亮。
+本文档同时提供带左侧交互章节索引的离线 HTML（<a href="GUIDE.html">GUIDE.html</a>）与带书签大纲和页码目录的 PDF（<a href="GUIDE.pdf">GUIDE.pdf</a>）；修改 <code>README.md</code> 后运行 <code>make docs</code> 即可同步重编。</p>
 </blockquote>
 <h3>快速构建与部署速查</h3>
 <p>```bash</p>
@@ -890,6 +892,7 @@ sudo sh deploy/bsd/install-bsd.sh       # FreeBSD / OpenBSD / NetBSD (rc.d)</p>
 <li class="toc-row toc-l3"><a href="#sec-5-2" class="toc-link"><span class="toc-title">5.2 方式二：单机一体化模式（all-in-one）</span></a></li>
 <li class="toc-row toc-l3"><a href="#sec-5-3" class="toc-link"><span class="toc-title">5.3 方式三：快速演示模式（免 root）</span></a></li>
 <li class="toc-row toc-l3"><a href="#sec-5-4" class="toc-link"><span class="toc-title">5.4 标准安装目录与权限规划</span></a></li>
+<li class="toc-row toc-l3"><a href="#sec-5-5" class="toc-link"><span class="toc-title">5.5 方式四：按需手动启停脚本与开机屏蔽（非自启模式）</span></a></li>
 <li class="toc-row toc-l2"><a href="#sec-6" class="toc-link"><span class="toc-title">6. 配置参考（命令行、配置文件与环境变量）</span></a></li>
 <li class="toc-row toc-l3"><a href="#sec-6-1" class="toc-link"><span class="toc-title">6.1 配置文件格式与优先级</span></a></li>
 <li class="toc-row toc-l3"><a href="#sec-6-2" class="toc-link"><span class="toc-title">6.2 全量运行时参数对照表</span></a></li>
@@ -1301,6 +1304,8 @@ sudo sh deploy/bsd/install-bsd.sh       # FreeBSD / OpenBSD / NetBSD (rc.d)</p>
 │   ├── config/                   # server.conf / agent.conf 运行配置文件模板
 │   ├── systemd/                  # op-audit-server.service / op-audit-agent.service
 │   └── install.sh                # 一键安装 systemd 服务、op-audit 系统用户与目录权限脚本
+├── scripts/
+│   └── op-audit-ctl.sh           # 按需手动启停/状态/日志控制脚本（配合开机屏蔽使用，免硬编码密钥）
 ├── docs/
 │   ├── GUIDE.md                  # 完整独立版 Markdown 手册
 │   ├── GUIDE.html                # 带左侧交互章节索引与检索的离线 HTML 手册
@@ -1505,6 +1510,30 @@ sudo journalctl -u op-audit-agent -f
 </tr>
 </tbody>
 </table></div>
+<h3 id="sec-5-5" class="doc-heading level-3">5.5 方式四：按需手动启停脚本与开机屏蔽（非自启模式）</h3>
+<p>在开发验证机或只需临时开启审计的主机上，可通过 <code>systemd</code> 屏蔽开机自启，并使用项目内置脚本 <code>scripts/op-audit-ctl.sh</code> 按需手动启停（日志与 PID 保存在 <code>/var/tmp/op-audit-run/</code>，启动 Agent 时会自动从本地 <code>audit.db</code> 读取 <code>enroll_token</code> 或读取环境变量 <code>OP_AUDIT_ENROLL_TOKEN</code>，不硬编码任何密钥）：</p>
+<pre><code class="language-bash"># 1. 屏蔽 systemd 开机自启（软链至 /dev/null，防止重启或意外触发自启）
+sudo systemctl stop op-audit-agent.service op-audit-server.service 2&gt;/dev/null || true
+sudo systemctl mask op-audit-server.service op-audit-agent.service
+systemctl is-enabled op-audit-server.service op-audit-agent.service   # 输出 masked
+
+# 2. 按需一键启动 / 停止 / 查看状态与日志
+./scripts/op-audit-ctl.sh start all      # 同时启动中心后台 (:8080 / :2222) 与本机 root eBPF Agent
+./scripts/op-audit-ctl.sh start server   # 仅启动 Web 后台与堡垒机（不加载 eBPF/LSM，无需 root）
+./scripts/op-audit-ctl.sh start agent    # 仅启动本机 eBPF/BPF LSM Agent（需 root）
+./scripts/op-audit-ctl.sh status         # 查看 Server/Agent PID、端口监听与 systemd 屏蔽状态
+./scripts/op-audit-ctl.sh logs server    # 实时查看 Server 日志（或 logs agent）
+./scripts/op-audit-ctl.sh stop all       # 优雅停止（先停 Agent 卸载 BPF 钩子并归档，再停 Server）
+./scripts/op-audit-ctl.sh restart all    # 平滑重启全部服务
+</code></pre>
+<p>脚本支持通过环境变量临时覆盖端口与路径（如 <code>OP_AUDIT_WEB_ADDR=:9080 OP_AUDIT_SSH_GATEWAY_ADDR=:2223 ./scripts/op-audit-ctl.sh start server</code>）。</p>
+<p>若未来需要恢复为 <code>systemd</code> 开机托管部署，先解除屏蔽再按 5.1 节启用：</p>
+<pre><code class="language-bash">sudo systemctl unmask op-audit-server.service op-audit-agent.service
+sudo bash deploy/install.sh server   # 或 agent / all
+</code></pre>
+<blockquote>
+<p><strong>提示</strong>：优雅停止 Agent 后（<code>SIGTERM</code>），内核会自动卸载全部 <code>op-audit</code> eBPF/BPF LSM 钩子，可通过 <code>sudo bpftool prog list | grep -E 'lsm_|trace_pty|trace_tty'</code> 核验无残留。</p>
+</blockquote>
 </section>
 <section class="chapter">
 <h2 id="sec-6" class="doc-heading level-2">6. 配置参考（命令行、配置文件与环境变量）</h2>
@@ -2281,10 +2310,22 @@ vfs_rules:
 <li><strong>演练豁免列表</strong>：开启 <code>lsm.scope: all</code> 前，先在测试机验证定时备份、配置管理工具（Ansible/Salt）是否需加入 <code>exempt_comms</code>。</li>
 </ol>
 <h3 id="sec-8-2" class="doc-heading level-3">8.2 常用运维命令速查</h3>
-<pre><code class="language-bash"># 查看服务状态与实时日志
+<pre><code class="language-bash"># 查看服务状态与实时日志（systemd 托管部署）
 sudo systemctl status op-audit-server op-audit-agent
 sudo journalctl -u op-audit-server -n 100 -f
 sudo journalctl -u op-audit-agent -n 100 -f
+
+# 停止服务并彻底屏蔽开机自启（或解除屏蔽）
+sudo systemctl stop op-audit-agent op-audit-server
+sudo systemctl mask op-audit-server.service op-audit-agent.service
+# 如需恢复 systemd 自启:
+# sudo systemctl unmask op-audit-server.service op-audit-agent.service &amp;&amp; sudo systemctl enable --now op-audit-server
+
+# 按需手动启停脚本（非 systemd 托管模式）
+./scripts/op-audit-ctl.sh start all      # 或 start server / start agent
+./scripts/op-audit-ctl.sh status         # 查看进程、端口与开机屏蔽状态
+./scripts/op-audit-ctl.sh logs server    # 或 logs agent
+./scripts/op-audit-ctl.sh stop all       # 先停 Agent 卸载 BPF 钩子，再停 Server
 
 # 热重载 Agent 本地策略（零重启、不中断现有终端会话录像）
 sudo systemctl reload op-audit-agent
@@ -2530,7 +2571,7 @@ sudo python3 -c 'open(&quot;/etc/shadow&quot;, &quot;a&quot;)'
 
       <footer class="doc-footer">
         <span>OpAudit 运维审计系统 (v3.0)</span>
-        <span>文档生成日期：2026-12-18</span>
+        <span>文档生成日期：2026-12-26</span>
       </footer>
     </article>
   </main>

@@ -66,6 +66,9 @@ sh deploy/bsd/build-bsd-release.sh       # Compilación cruzada Linux + FreeBSD/
 ./op-audit -mode server -web-addr :8080 -ssh-gateway-addr :2222 -db ./audit.db -rules ./rules.yaml -records ./records
 sudo bash deploy/install.sh              # Instalador Linux (systemd)
 sudo sh deploy/bsd/install-bsd.sh        # Instalador BSD (rc.d)
+# Arranque/parada manual bajo demanda y bloqueo en el inicio:
+sudo systemctl mask op-audit-server.service op-audit-agent.service
+./scripts/op-audit-ctl.sh start all      # o start server / status / logs server / stop all
 ```
 
 - **Consola Web**: `http://<ip-servidor>:8080` (cuentas iniciales: `admin / Admin@123456`, `viewer / Viewer@123456`).

@@ -66,6 +66,9 @@ sh deploy/bsd/build-bsd-release.sh       # Linux + FreeBSD/OpenBSD/NetBSD 6종 �
 ./op-audit -mode server -web-addr :8080 -ssh-gateway-addr :2222 -db ./audit.db -rules ./rules.yaml -records ./records
 sudo bash deploy/install.sh              # Linux 설치 마법사 (systemd)
 sudo sh deploy/bsd/install-bsd.sh        # BSD 설치 마법사 (rc.d)
+# 수동 시작/중지 스크립트 및 부팅 자동 실행 차단:
+sudo systemctl mask op-audit-server.service op-audit-agent.service
+./scripts/op-audit-ctl.sh start all      # 또는 start server / status / logs server / stop all
 ```
 
 - **웹 콘솔**: `http://<서버IP>:8080` (초기 기본 계정: `admin / Admin@123456`, `viewer / Viewer@123456`)

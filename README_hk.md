@@ -72,6 +72,9 @@ sh deploy/bsd/build-bsd-release.sh       # 交叉編譯 Linux + FreeBSD/OpenBSD/
 ./op-audit -mode server -web-addr :8080 -ssh-gateway-addr :2222 -db ./audit.db -rules ./rules.yaml -records ./records
 sudo bash deploy/install.sh              # Linux 一鍵安裝精靈 (systemd)
 sudo sh deploy/bsd/install-bsd.sh        # FreeBSD / OpenBSD / NetBSD 一鍵安裝精靈 (rc.d)
+# 按需手動啟停與開機屏蔽：
+sudo systemctl mask op-audit-server.service op-audit-agent.service
+./scripts/op-audit-ctl.sh start all      # 或 start server / status / logs server / stop all
 ```
 
 - 預設登入帳號：`admin / Admin@123456`、`viewer / Viewer@123456`（請於首次登入後即時更改）。

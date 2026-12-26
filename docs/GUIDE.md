@@ -193,6 +193,8 @@ op-audit/
 │   ├── config/                   # server.conf / agent.conf 运行配置文件模板
 │   ├── systemd/                  # op-audit-server.service / op-audit-agent.service
 │   └── install.sh                # 一键安装 systemd 服务、op-audit 系统用户与目录权限脚本
+├── scripts/
+│   └── op-audit-ctl.sh           # 按需手动启停/状态/日志控制脚本（配合开机屏蔽使用，免硬编码密钥）
 ├── docs/
 │   ├── GUIDE.md                  # 完整独立版 Markdown 手册
 │   ├── GUIDE.html                # 带左侧交互章节索引与检索的离线 HTML 手册
@@ -367,6 +369,37 @@ sudo ./op-audit \
 | `/var/lib/op-audit/agent/` | `root:root` `0750` | Agent 本地录像（`records/`）与断网缓冲（`spool/`） |
 | `/etc/systemd/system/op-audit-server.service` | `root:root` `0644` | Server systemd 单元（启用 `ProtectSystem=strict` 等沙箱加固） |
 | `/etc/systemd/system/op-audit-agent.service` | `root:root` `0644` | Agent systemd 单元（`LimitMEMLOCK=infinity`、`OOMScoreAdjust=-500`、`ExecReload=HUP`） |
+
+### 5.5 方式四：按需手动启停脚本与开机屏蔽（非自启模式）
+
+在开发验证机或只需临时开启审计的主机上，可通过 `systemd` 屏蔽开机自启，并使用项目内置脚本 `scripts/op-audit-ctl.sh` 按需手动启停（日志与 PID 保存在 `/var/tmp/op-audit-run/`，启动 Agent 时会自动从本地 `audit.db` 读取 `enroll_token` 或读取环境变量 `OP_AUDIT_ENROLL_TOKEN`，不硬编码任何密钥）：
+
+```bash
+# 1. 屏蔽 systemd 开机自启（软链至 /dev/null，防止重启或意外触发自启）
+sudo systemctl stop op-audit-agent.service op-audit-server.service 2>/dev/null || true
+sudo systemctl mask op-audit-server.service op-audit-agent.service
+systemctl is-enabled op-audit-server.service op-audit-agent.service   # 输出 masked
+
+# 2. 按需一键启动 / 停止 / 查看状态与日志
+./scripts/op-audit-ctl.sh start all      # 同时启动中心后台 (:8080 / :2222) 与本机 root eBPF Agent
+./scripts/op-audit-ctl.sh start server   # 仅启动 Web 后台与堡垒机（不加载 eBPF/LSM，无需 root）
+./scripts/op-audit-ctl.sh start agent    # 仅启动本机 eBPF/BPF LSM Agent（需 root）
+./scripts/op-audit-ctl.sh status         # 查看 Server/Agent PID、端口监听与 systemd 屏蔽状态
+./scripts/op-audit-ctl.sh logs server    # 实时查看 Server 日志（或 logs agent）
+./scripts/op-audit-ctl.sh stop all       # 优雅停止（先停 Agent 卸载 BPF 钩子并归档，再停 Server）
+./scripts/op-audit-ctl.sh restart all    # 平滑重启全部服务
+```
+
+脚本支持通过环境变量临时覆盖端口与路径（如 `OP_AUDIT_WEB_ADDR=:9080 OP_AUDIT_SSH_GATEWAY_ADDR=:2223 ./scripts/op-audit-ctl.sh start server`）。
+
+若未来需要恢复为 `systemd` 开机托管部署，先解除屏蔽再按 5.1 节启用：
+
+```bash
+sudo systemctl unmask op-audit-server.service op-audit-agent.service
+sudo bash deploy/install.sh server   # 或 agent / all
+```
+
+> **提示**：优雅停止 Agent 后（`SIGTERM`），内核会自动卸载全部 `op-audit` eBPF/BPF LSM 钩子，可通过 `sudo bpftool prog list | grep -E 'lsm_|trace_pty|trace_tty'` 核验无残留。
 
 ---
 
@@ -617,10 +650,22 @@ vfs_rules:
 ### 8.2 常用运维命令速查
 
 ```bash
-# 查看服务状态与实时日志
+# 查看服务状态与实时日志（systemd 托管部署）
 sudo systemctl status op-audit-server op-audit-agent
 sudo journalctl -u op-audit-server -n 100 -f
 sudo journalctl -u op-audit-agent -n 100 -f
+
+# 停止服务并彻底屏蔽开机自启（或解除屏蔽）
+sudo systemctl stop op-audit-agent op-audit-server
+sudo systemctl mask op-audit-server.service op-audit-agent.service
+# 如需恢复 systemd 自启:
+# sudo systemctl unmask op-audit-server.service op-audit-agent.service && sudo systemctl enable --now op-audit-server
+
+# 按需手动启停脚本（非 systemd 托管模式）
+./scripts/op-audit-ctl.sh start all      # 或 start server / start agent
+./scripts/op-audit-ctl.sh status         # 查看进程、端口与开机屏蔽状态
+./scripts/op-audit-ctl.sh logs server    # 或 logs agent
+./scripts/op-audit-ctl.sh stop all       # 先停 Agent 卸载 BPF 钩子，再停 Server
 
 # 热重载 Agent 本地策略（零重启、不中断现有终端会话录像）
 sudo systemctl reload op-audit-agent

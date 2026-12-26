@@ -90,7 +90,13 @@ sh deploy/bsd/build-bsd-release.sh
 sudo bash deploy/install.sh              # Linux (systemd)
 sudo sh deploy/bsd/install-bsd.sh        # FreeBSD / OpenBSD / NetBSD (rc.d)
 
-# 5. Generate BSD pf(4) bastion-only anchor + sshd ForceCommand snippet
+# 5. On-Demand Start/Stop Script & Disable Boot Auto-Start (optional)
+sudo systemctl mask op-audit-server.service op-audit-agent.service   # mask systemd auto-start on boot
+./scripts/op-audit-ctl.sh start all      # start server (:8080/:2222) + local eBPF Agent (or: start server)
+./scripts/op-audit-ctl.sh status         # inspect PIDs, listening ports, and systemd mask state
+./scripts/op-audit-ctl.sh stop all       # graceful stop (detaches BPF LSM hooks & archives sessions)
+
+# 6. Generate BSD pf(4) bastion-only anchor + sshd ForceCommand snippet
 ./op-audit -mode print-bsd-setup -bastion-ips 10.0.0.10/32 -ssh-port 22
 ```
 
